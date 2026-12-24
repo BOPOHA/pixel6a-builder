@@ -22,6 +22,12 @@ if [[ $EUID -ne 0 ]]; then
 fi
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+export PIXEL6A_AUTHORIZED_KEYS= PIXEL6A_SSH_HOST_KEY=
+if [[ -s $repo/system-config/root/.ssh/authorized_keys ]]; then
+    command -v ssh-keygen >/dev/null || die 'Install openssh-clients on the build host.'
+    ssh-keygen -l -f "$repo/system-config/root/.ssh/authorized_keys" >/dev/null
+    export PIXEL6A_AUTHORIZED_KEYS=$repo/system-config/root/.ssh/authorized_keys
+fi
 
 # Check the full UID and GID range used by RPM packages.
 for map in uid_map gid_map; do
@@ -129,7 +135,7 @@ copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
 # The driver dependencies select the matching Pixel 6a kernel.
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
     e2fsprogs \
-    'pixel6a-boot-support >= 1-2' \
+    'pixel6a-boot-support >= 1-5' \
     selinux-policy-targeted \
     wpa_supplicant \
     pixel6a-amplifiers-kernel51 \
@@ -197,6 +203,12 @@ kernel_dir=${kernel%/*}
 kernel_release=${kernel_dir##*/}
 initramfs=$work/initramfs.img
 boot_image=$pair/boot.img
+if [[ -n $PIXEL6A_AUTHORIZED_KEYS ]]; then
+    export PIXEL6A_SSH_HOST_KEY=$work/ssh_host_ed25519_key
+    ssh-keygen -q -t ed25519 -N '' -f "$PIXEL6A_SSH_HOST_KEY"
+    awk '{print "172.16.42.1", $1, $2}' "$PIXEL6A_SSH_HOST_KEY.pub" > "$pair/known_hosts"
+    chmod 0600 "$pair/known_hosts"
+fi
 mkdir "$work/dracut-conf"
 export DRACUT_INSTALL=/usr/lib/dracut/dracut-install
 dracut --sysroot "$root" --tmpdir "$work" --conf "$repo/config/dracut.conf" \
@@ -205,6 +217,7 @@ dracut --sysroot "$root" --tmpdir "$work" --conf "$repo/config/dracut.conf" \
     "$initramfs" "$kernel_release"
 
 cmdline="$(< "$repo/config/boot.cmdline") root=PARTLABEL=userdata"
+[[ -z $PIXEL6A_AUTHORIZED_KEYS ]] || cmdline+=' rd.debug'
 mkbootimg --header_version 4 --os_version 17.0.0 --os_patch_level 2026-12 \
     --kernel "$kernel" --ramdisk "$initramfs" --cmdline "$cmdline" --output "$boot_image"
 read -r salt _ < <(sha256sum "$boot_image")

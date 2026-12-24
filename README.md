@@ -12,6 +12,7 @@ dnf5 --repo=fedora,updates install \
     e2fsprogs \
     kmod \
     lz4 \
+    openssh-clients \
     rpm \
     shadow-utils \
     util-linux
@@ -75,9 +76,11 @@ The image includes these 14 driver and desktop packages from `pixel6a-copr/drive
 The image also installs `pixel6a-boot-support` for USB networking and root checks.
 Its sources are in `pixel6a-copr/drivers/pixel6a-boot-support/`.
 Build this RPM once per package version in COPR. Reuse it for each image build.
-The PARTLABEL build requires `pixel6a-boot-support >= 1-2`.
+The current build requires `pixel6a-boot-support >= 1-5`.
 Release 1 accepts only a filesystem UUID and cannot verify this boot image.
-Commit and build the updated package in COPR before building these images.
+Release `1-5` supplies SSH for initramfs boot diagnostics and a USB startup fix.
+The USB interface setting uses `p6a-usb%d`. Linux requires this name pattern.
+It creates `p6a-usb0` when the first USB function starts.
 The builder does not copy boot service scripts or a dracut module.
 DNF supplies `dracut` and `iproute` as dependencies of this RPM.
 
@@ -127,10 +130,10 @@ ALSA restore services and their udev rule are disabled.
 These audio settings need the packaged audio startup service before speakers work.
 Systemd uses `/usr/lib/clock-epoch` to set the initial minimum clock value.
 The builder enables SSH and Chrony with the Fedora unit files.
-SSH starts after Fedora mounts the root filesystem.
+The Fedora SSH service starts after Fedora mounts the root filesystem.
 `system-config/root/.ssh/authorized_keys` is empty by default.
 Add your SSH public key to this file before the image build to permit root SSH access.
-The boot repository's initramfs SSH, RAM recovery timer, and watchdog tests
+The boot repository's RAM recovery timer and watchdog tests
 are not included in this builder.
 USB networking starts in the initramfs and continues after boot.
 NetworkManager keeps the phone address at `172.16.42.1/24` without a default route.
@@ -155,7 +158,7 @@ Cleanup removes the temporary build files after recursive unmount succeeds.
 If cleanup fails, run the printed command from the host shell.
 It creates a user namespace with the same ID mappings.
 
-Each successful build writes these files to a new `out/images.*` directory.
+Each successful full build writes these files to a new `out/images.*` directory.
 
 - `boot.img` contains the kernel and initramfs. It uses `root=PARTLABEL=userdata`
   for the phone's existing `userdata` partition.
@@ -175,6 +178,63 @@ To compare the packed data with the build inputs, run
 `bash check-boot.sh BOOT_IMAGE KERNEL_IMAGE INITRAMFS_IMAGE`.
 Older images can contain a Zstd initramfs if the host had no `lz4` command.
 The builder now requires `lz4` to prevent this compression change.
+
+To build only `boot.img` from an existing Fedora userdata image, run:
+
+```sh
+make boot USERDATA_IMAGE=out/images.EXAMPLE/userdata.img
+```
+
+`build-boot.sh` reads `/usr` and `/etc` into a temporary root directory.
+It updates `pixel6a-boot-support` from COPR and builds a new initramfs.
+It uses the kernel from the userdata image and the current files in `config/`.
+The boot parameters use `root=PARTLABEL=userdata`.
+The output is a new `out/images.*/boot.img`. The input userdata image is unchanged.
+This build uses the same rootless ID mappings as the full build.
+It skips the desktop installation and ext4 image creation.
+Flash only the new boot image into the current slot. Keep the existing Fedora userdata
+and a compatible Fedora vendor boot image.
+
+To enable SSH in the initramfs, put your public key in
+`system-config/root/.ssh/authorized_keys` before either build.
+An empty file disables initramfs SSH.
+The builder creates an Ed25519 host key and adds `rd.debug` to the boot parameters.
+It writes `known_hosts` beside the new boot image.
+SSH accepts root public key authentication only. It stops before the root switch.
+The RPM supplies the server, its helpers, and diagnostic commands.
+The boot-only build uses the current key file from this repository.
+It does not change the keys or packages in the existing userdata image.
+
+After the phone starts USB networking, connect with:
+
+```sh
+ssh -o UserKnownHostsFile=out/images.EXAMPLE/known_hosts \
+    -o StrictHostKeyChecking=yes root@172.16.42.1
+```
+
+The host USB interface must have `172.16.42.2/24`, with no gateway.
+In the initramfs SSH session, run:
+
+```sh
+cat /proc/cmdline
+systemctl --failed --no-pager
+journalctl -b --no-pager -u pixel6a-usb.service -u pixel6a-verify-root.service -u sysroot.mount
+dmesg
+lsblk -o NAME,SIZE,FSTYPE,PARTLABEL,RO,MOUNTPOINTS
+```
+
+If USB does not appear, SSH cannot diagnose that earlier failure.
+Check the kernel and the vendor boot image in that case.
+
+To test USB and SSH without mounting userdata, build an initramfs rescue image:
+
+```sh
+BOOT_ARGS='rd.systemd.unit=rescue.target rd.systemd.wants=pixel6a-sshd.service rd.break=pre-mount' \
+    make boot USERDATA_IMAGE=out/images.EXAMPLE/userdata.img
+```
+
+This image stays in the initramfs. Use `fastboot boot` for this diagnostic test.
+Return to Fastboot mode to start another image.
 
 The `vendor_boot` partition contains device DTBs, vendor boot parameters,
 and a vendor ramdisk. A stock device can need a matching `vendor_boot.img`
@@ -208,11 +268,12 @@ The expected values are `bluejay`, `yes`, `no`, and slot `a` or `b`.
 Flashing `userdata.img` deletes the existing data in `userdata`.
 Use both images from the same build directory.
 From the repository root, replace `EXAMPLE` with your build directory name:
+The example uses slot `a`. If `current-slot` is `b`, use `boot_b` in place of `boot_a`.
 
 ```sh
 cd out/images.EXAMPLE
 fastboot -S 128M flash userdata userdata.img &&
-fastboot --slot=current flash boot boot.img &&
+fastboot flash boot_a boot.img &&
 fastboot reboot
 ```
 

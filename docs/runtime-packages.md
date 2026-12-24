@@ -12,8 +12,10 @@ The full OpenH264 codec comes from `fedora-cisco-openh264`.
 The image still uses Pixman because native startup is not yet packaged.
 USB networking and root verification belong to `pixel6a-boot-support`.
 Its source is now in `pixel6a-copr/drivers/pixel6a-boot-support/`.
-The PARTLABEL build requires release 1-2 or later of this package.
-The updated package must be built in COPR before the image build.
+The current build requires release 1-5 or later of this package.
+COPR build `11591410` supplies release `1-5.fc45.noarch`.
+This release adds public key SSH to the initramfs for boot diagnostics.
+It also fixes the USB interface name pattern required by Linux 7.3.
 
 | Finding | Current image | Remaining RPM work |
 | --- | --- | --- |
@@ -28,7 +30,7 @@ The updated package must be built in COPR before the image build.
 | NFC | Driver RPM is installed; startup is disabled | Correct the unit dependencies and package its complete startup checks. |
 | Camera | GPIO driver and Fedora camera tools are installed | Package GPIO startup. Camera capture is not implemented. |
 | Clock | Systemd uses the build time as its clock epoch; Chrony is enabled | Check clock correction on the phone. |
-| Storage and USB | The builder requires `pixel6a-boot-support >= 1-2` for `PARTLABEL=userdata` checks, partition protection, and USB networking | Build the updated RPM in COPR, then test the image on the phone. |
+| Storage and USB | The builder requires `pixel6a-boot-support >= 1-5` for `PARTLABEL=userdata` checks, partition protection, USB networking, and initramfs SSH | Test the image on the phone. |
 | Video | Fedora players and codecs are installed | Add MFC and GStreamer V4L2 package sources, MFC startup, and the Showtime launcher. |
 | Firmware | Fedora `linux-firmware` is installed | Supply the missing device firmware through a separate local package. |
 
