@@ -22,8 +22,8 @@ if [[ $(uname -m) != aarch64 ]]; then
         die 'Use a Fedora aarch64 host or enable aarch64 execution with QEMU binfmt.'
 fi
 
-host_packages=(android-tools binutils cpio curl dracut e2fsprogs gnupg2 kmod lz4
-               policycoreutils rpm util-linux)
+host_packages=(android-tools binutils cpio dracut e2fsprogs fedora-gpg-keys
+               kmod lz4 policycoreutils rpm util-linux)
 if ! rpm -q "${host_packages[@]}" >/dev/null; then
     dnf --disablerepo='*' --enablerepo=fedora --enablerepo=updates -y install \
         "${host_packages[@]}"
@@ -56,11 +56,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 mkdir -m 0755 -- "$root"
-mkdir -- "$work/downloads" "$work/boot"
-kernel_rpm=$(bash "$repo/scripts/fetch-kernel.sh" "$work/downloads")
-kernel_release=$(rpm --dbpath "$work/downloads/rpmdb" -qp --provides "$kernel_rpm" |
-    awk '$1 == "kernel-pixel6a-uname-r" && $2 == "=" { print $3 }')
-[[ $kernel_release == 7.3.0-pixel6a.51.fc45.aarch64 ]] || die 'Use the Fedora 45 Pixel 6a kernel 51 RPM.'
+mkdir -- "$work/boot"
 mkdir -m 0700 -- "$pair"
 install -m 0600 /dev/null "$pair/userdata.img"
 truncate -s 8G "$pair/userdata.img"
@@ -77,17 +73,25 @@ mount -t tmpfs tmpfs "$root/run"
 
 dnf=(
     dnf --releasever=45 --forcearch=aarch64 --installroot="$root"
-    --use-host-config --disablerepo='*' --enablerepo=fedora --enablerepo=updates
-    --setopt=install_weak_deps=false -y
+    --setopt=install_weak_deps=false --setopt=gpgcheck=true -y
 )
-rpm --root "$root" --initdb
-rpmkeys --root "$root" --import "$work/downloads/copr-key.gpg"
-"${dnf[@]}" --setopt=localpkg_gpgcheck=true install \
-    fedora-release fedora-repos dnf5 systemd systemd-udev dracut bash coreutils \
+rpmkeys --root "$root" --import /usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-45-aarch64
+"${dnf[@]}" --use-host-config --repo=fedora,updates install \
+    fedora-release fedora-repos fedora-gpg-keys
+
+install -D -m 0644 "$repo/config/pixel6a-copr.repo" "$root/etc/yum.repos.d/pixel6a-copr.repo"
+key_path=usr/share/pki/rpm-gpg/RPM-GPG-KEY-pixel6a-copr
+install -D -m 0644 "$repo/config/RPM-GPG-KEY-pixel6a-copr" "$root/$key_path"
+rpmkeys --root "$root" --import "$root/$key_path"
+"${dnf[@]}" --repo=fedora,updates,pixel6a-copr install \
+    dnf5 systemd systemd-udev dracut bash coreutils \
     util-linux e2fsprogs kmod passwd shadow-utils selinux-policy-targeted \
     policycoreutils libselinux-utils dbus-broker iproute NetworkManager NetworkManager-wifi \
-    wpa_supplicant bluez "$kernel_rpm"
-"${dnf[@]}" install @phosh-desktop \
+    wpa_supplicant bluez kernel-pixel6a-7.3-51.fc45.aarch64
+kernel_release=$(rpm --root "$root" -q --provides kernel-pixel6a |
+    awk '$1 == "kernel-pixel6a-uname-r" && $2 == "=" { print $3 }')
+[[ $kernel_release == 7.3.0-pixel6a.51.fc45.aarch64 ]] || die 'The installed kernel must be Fedora 45 Pixel 6a kernel 51.'
+"${dnf[@]}" --repo=fedora,updates install @phosh-desktop \
     xorg-x11-server-Xwayland grim seatd wtype upower gnome-keyring gnome-bluetooth \
     stevia stevia-phosh-osk-provider greetd authselect systemd-pam
 test -x "$root/usr/bin/phosh-session"

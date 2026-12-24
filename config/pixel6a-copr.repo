@@ -1,0 +1,6 @@
+[pixel6a-copr]
+name=vorona/pixel6a-copr
+baseurl=https://download.copr.fedorainfracloud.org/results/vorona/pixel6a-copr/fedora-$releasever-aarch64/
+enabled=0
+gpgcheck=1
+gpgkey=file:///usr/share/pki/rpm-gpg/RPM-GPG-KEY-pixel6a-copr

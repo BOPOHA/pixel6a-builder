@@ -8,8 +8,8 @@ make build
 ```
 
 Use an account with sudo access or a root shell. The build installs the
-required host packages and fetches the signed Pixel 6a kernel RPM from
-public COPR. It uses Fedora repositories for the Fedora packages. The
+required host packages. DNF installs Fedora from the Fedora repositories
+and the signed kernel 51 RPM from the `pixel6a-copr` repository. The
 host needs a free loop device. On an x86_64 host, enable QEMU binfmt for
 aarch64 before the build.
 
