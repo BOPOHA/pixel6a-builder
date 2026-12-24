@@ -8,13 +8,31 @@ die() {
     exit 1
 }
 
-# Use the Podman user namespace when the current UID is not 0.
+namespace=(
+    unshare --user --mount --pid --fork --kill-child --forward-signals
+    --map-auto --map-root-user
+)
+# Map the host user and subordinate IDs in a private namespace.
 if [[ $EUID -ne 0 ]]; then
-    command -v podman >/dev/null || die 'Install podman on the build host or run as root.'
-    exec podman unshare bash -- "${BASH_SOURCE[0]}" "$@"
+    for tool in unshare newuidmap newgidmap; do
+        command -v "$tool" >/dev/null || die "Install $tool on the build host."
+    done
+    exec "${namespace[@]}" -- bash -- "${BASH_SOURCE[0]}" "$@"
 fi
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+
+# Check the full UID and GID range used by RPM packages.
+for map in uid_map gid_map; do
+    mapped=0
+    while read -r inner outer count; do
+        (( inner <= mapped )) || break
+        if (( inner + count > mapped )); then
+            mapped=$((inner + count))
+        fi
+    done < "/proc/self/$map"
+    (( mapped >= 65536 )) || die "The $map must cover IDs 0 through 65535. Check /etc/subuid and /etc/subgid."
+done
 
 [[ -f /etc/os-release ]] || die 'Use a Fedora build host.'
 source /etc/os-release
@@ -36,18 +54,21 @@ pair=$work/images
 cleanup() {
     local rc=$? command
     if [[ -d $root ]] && mountpoint -q "$root"; then
-        if ! umount --lazy "$root"; then
+        if ! umount --recursive "$root"; then
             printf 'Failed to unmount %s.\n' "$root" >&2
-            printf 'Remove the mounts and build files with:\n' >&2
-            printf -v command 'umount --lazy %q && rm -rf -- %q' "$root" "$work"
-            printf '  podman unshare bash -c %q\n' "$command" >&2
+            printf 'Run this command from the host shell:\n' >&2
+            printf -v command 'if mountpoint -q %q; then umount --recursive %q || exit 1; fi; rm -rf -- %q' "$root" "$root" "$work"
+            printf ' %q' "${namespace[@]}" -- bash -c "$command" >&2
+            printf '\n' >&2
             (( rc != 0 )) || rc=1
             return "$rc"
         fi
     fi
     if [[ -d $work ]]; then
         rm -rf -- "$work" || {
-            printf 'Failed to remove %s. Run: podman unshare rm -rf -- %q\n' "$work" "$work" >&2
+            printf 'Failed to remove %s. Run this command from the host shell:\n' "$work" >&2
+            printf ' %q' "${namespace[@]}" -- rm -rf -- "$work" >&2
+            printf '\n' >&2
             (( rc != 0 )) || rc=1
             return "$rc"
         }
@@ -61,10 +82,29 @@ trap 'exit 143' TERM
 mkdir -m 0755 -- "$root"
 mkdir -m 0700 -- "$pair"
 mount --bind "$root" "$root"
+mount --make-private "$root"
 install -d -m 0755 "$root"/{proc,sys,dev,run}
-for path in proc sys dev; do
-    mount --rbind "/$path" "$root/$path"
-    mount --make-rslave "$root/$path"
+
+# Use fresh mounts so recursive cleanup has no inherited child mounts.
+mount -t proc proc "$root/proc"
+mount -t tmpfs tmpfs "$root/dev"
+for device in null zero full random urandom tty; do
+    touch "$root/dev/$device"
+    mount --bind "/dev/$device" "$root/dev/$device"
+done
+install -d -m 0755 "$root/dev/pts"
+install -d -m 1777 "$root/dev/shm"
+mount -t devpts -o newinstance,ptmxmode=0666,mode=0620,gid=5 devpts "$root/dev/pts"
+mount -t tmpfs -o mode=1777 tmpfs "$root/dev/shm"
+ln -s pts/ptmx "$root/dev/ptmx"
+ln -s /proc/self/fd "$root/dev/fd"
+ln -s /proc/self/fd/0 "$root/dev/stdin"
+ln -s /proc/self/fd/1 "$root/dev/stdout"
+ln -s /proc/self/fd/2 "$root/dev/stderr"
+for path in block bus class dev devices module; do
+    install -d -m 0755 "$root/sys/$path"
+    mount --bind "/sys/$path" "$root/sys/$path"
+    mount -o remount,bind,ro "$root/sys/$path"
 done
 mount -t tmpfs tmpfs "$root/run"
 
@@ -136,14 +176,13 @@ avbtool add_hash_footer --image "$boot_image" --partition_name boot \
 chmod 0600 "$boot_image"
 install -D -m 0600 "$initramfs" "$root/boot/initramfs-$kernel_release.img"
 
-# Detach inherited mounts as one tree.
-umount --lazy "$root"
+umount --recursive "$root"
 userdata_image=$pair/userdata.img
 install -m 0600 /dev/null "$userdata_image"
 truncate -s 8G "$userdata_image"
 mkfs.ext4 -F -b 4096 -L fedora-root -U "$uuid" -d "$root" "$userdata_image"
 
-# In podman unshare, UID and GID 0 map to the host user.
+# UID and GID 0 in the user namespace map to the host user.
 chown 0:0 "$pair" "$pair/"*
 published=$out/images.${work##*.}
 mv --update=none-fail -T -- "$pair" "$published"
