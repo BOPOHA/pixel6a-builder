@@ -10,8 +10,8 @@ die() {
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 if [[ $EUID != 0 ]]; then
-    command -v sudo >/dev/null || die 'Run make build from a root shell or install sudo.'
-    exec sudo -- bash "$repo/build.sh"
+    command -v sudo >/dev/null || die 'Run make build as root or configure passwordless sudo.'
+    exec sudo -n -- bash "$repo/build.sh"
 fi
 
 [[ -f /etc/os-release ]] || die 'Use a Fedora build host.'
@@ -57,7 +57,6 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 mkdir -m 0755 -- "$root"
-mkdir -- "$work/boot"
 mkdir -m 0700 -- "$pair"
 install -m 0600 /dev/null "$pair/userdata.img"
 truncate -s 8G "$pair/userdata.img"
@@ -100,22 +99,33 @@ kernel_release=$(rpm --root "$root" -q --provides kernel-pixel6a |
 "${dnf[@]}" --repo=fedora,updates install @phosh-desktop \
     xorg-x11-server-Xwayland grim seatd wtype upower gnome-keyring gnome-bluetooth \
     stevia stevia-phosh-osk-provider greetd authselect systemd-pam
-test -x "$root/usr/bin/phosh-session"
 chroot "$root" useradd --uid 1000 --create-home pixel6a
 chroot "$root" authselect select local --force
-install -D -m 0644 "$repo/config/greetd.toml" "$root/etc/greetd/config.toml"
-install -D -m 0644 "$repo/config/phoc.ini" "$root/etc/phoc/phoc.ini"
+cp -a --no-preserve=ownership "$repo/system-config/." "$root/"
 systemctl --root="$root" enable greetd.service NetworkManager.service
-sed -i 's/^SELINUX=.*/SELINUX=permissive/' "$root/etc/selinux/config"
-install -D -m 0644 "$repo/config/50-pixel6a-reboot.conf" \
-    "$root/usr/lib/systemd/system/systemd-reboot.service.d/50-pixel6a-reboot.conf"
 uuid=$(blkid -s UUID -o value "$loop")
 printf 'UUID=%s / ext4 defaults,x-systemd.growfs 0 1\n' "$uuid" > "$root/etc/fstab"
 chmod 0644 "$root/etc/fstab"
-touch "$root/.pixel6a-fedora-root"
-chmod 0644 "$root/.pixel6a-fedora-root"
-bash "$repo/scripts/build-boot.sh" "$repo" "$root" "$kernel_release" "$work/boot"
-install -m 0600 "$work/boot/boot.img" "$pair/boot.img"
+
+kernel=$root/usr/lib/modules/$kernel_release/Image.lz4
+initramfs=$work/initramfs.img
+boot_image=$pair/boot.img
+mkdir "$work/dracut-conf"
+export DRACUT_INSTALL=/usr/lib/dracut/dracut-install
+if [[ $(uname -m) != aarch64 ]]; then
+    export DRACUT_LDCONFIG=true
+fi
+dracut --sysroot "$root" --tmpdir "$work" --conf "$repo/config/dracut.conf" \
+    --confdir "$work/dracut-conf" --logfile "$work/dracut.log" "$initramfs" "$kernel_release"
+
+cmdline="$(< "$repo/config/boot.cmdline") root=UUID=$uuid"
+mkbootimg --header_version 4 --os_version 17.0.0 --os_patch_level 2026-12 \
+    --kernel "$kernel" --ramdisk "$initramfs" --cmdline "$cmdline" --output "$boot_image"
+read -r salt _ < <(sha256sum "$boot_image")
+avbtool add_hash_footer --image "$boot_image" --partition_name boot \
+    --partition_size 67108864 --algorithm NONE --hash_algorithm sha256 --salt "$salt"
+chmod 0600 "$boot_image"
+install -D -m 0600 "$initramfs" "$root/boot/initramfs-$kernel_release.img"
 
 setfiles -F -e "$root/proc" -e "$root/sys" -e "$root/dev" -e "$root/run" \
     -r "$root" "$root/etc/selinux/targeted/contexts/files/file_contexts" "$root"
@@ -123,12 +133,6 @@ umount --recursive "$root"
 losetup -d "$loop"
 loop=
 
-e2fsck -fn "$pair/userdata.img"
-(
-    cd -- "$pair"
-    umask 077
-    sha256sum boot.img userdata.img > SHA256SUMS
-)
 chown --reference="$repo" "$pair" "$pair/"*
 published=$out/images.${work##*.}
 mv -nT -- "$pair" "$published"

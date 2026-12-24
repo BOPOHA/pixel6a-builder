@@ -1,0 +1,1 @@
+console=tty0 rd.shell=0 reboot=c rootfstype=ext4 ro selinux=1 enforcing=0 rd.driver.blacklist=cpufreq_dt modprobe.blacklist=cpufreq_dt
