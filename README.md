@@ -49,8 +49,10 @@ checks for the first transaction, which installs the Fedora signing
 keys and their dependencies. The later transactions check signatures.
 The builder uses `dnf5 copr enable` in the image root to add
 `vorona/pixel6a-copr` for Fedora 45 aarch64.
-DNF installs the signed driver RPMs and their matching `kernel-pixel6a` RPM
-in one transaction. The boot image uses the kernel from that package.
+DNF installs the signed driver RPMs, their matching `kernel-pixel6a` RPM,
+and the Fedora desktop packages in one transaction.
+The transaction also enables `fedora-cisco-openh264` for the full OpenH264 codec.
+The boot image uses the kernel from the COPR package.
 
 The image includes all 14 main packages from `pixel6a-copr/drivers/`:
 
@@ -72,10 +74,13 @@ The builder selects `pixel6a-gpu-kernel51` directly because Mesa also accepts
 older GPU packages. The image does not include driver development packages.
 It also includes the PipeWire daemon. The Phosh group alone does not install it
 when weak dependencies are disabled.
+The image includes the 37 Fedora packages listed by the private exporter.
+DNF supplies packages that are already dependencies.
+This adds the audio, camera, media, Settings, Files, and time tools.
 
 The RPMs supply the modules, private Mesa libraries, and Phosh GDK settings.
 Most driver RPMs do not supply hardware startup services.
-The private exporter also supplies CPU limits, charge control, audio settings,
+The private exporter also supplies CPU limits, charge control, audio startup,
 firmware, and calibration files. These files still need suitable RPM packages.
 The MFC and GStreamer V4L2 packages from that exporter have no source directory
 in this driver set.
@@ -93,12 +98,25 @@ On x86_64, enable QEMU binfmt for aarch64.
 
 The builder copies the files in `system-config/` into the Fedora image.
 The files in `config/` set the initramfs and boot parameters.
+The user has UID 1000 and belongs to the `audio`, `video`, `render`, and `input` groups.
+Settings launchers come from `/etc/skel`. `useradd` gives the user ownership
+of these files. Dconf defaults start Phosh unlocked and disable idle suspend.
+The image also loads the touchscreen module and supplies Wi-Fi interface names,
+ALSA UCM profiles, WirePlumber settings, and muted audio defaults.
+The UCM speaker path requires the runtime calibration marker.
+ALSA restore services and their udev rule are disabled.
+These audio settings need the packaged audio startup service before speakers work.
+Systemd uses `/usr/lib/clock-epoch` to set the initial minimum clock value.
+The builder enables SSH and Chrony with the Fedora unit files.
 The builder disables `phrog.service` and selects `greetd.service` as the display manager.
 The image requests SELinux relabeling on first boot.
 `config/boot.cmdline` sets `enforcing=0`.
 `system-config/etc/selinux/config` sets `SELINUX=permissive`.
 These settings let the relabel service start before enforcement.
 Wait for relabeling and the automatic restart. No manual label command is needed.
+
+See [runtime package plan](docs/runtime-packages.md) for the remaining work.
+The builder does not read a private runtime archive or copy native binary helpers.
 
 Cleanup removes the temporary build files after recursive unmount succeeds.
 If cleanup fails, run the printed command from the host shell.

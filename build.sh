@@ -126,7 +126,7 @@ rm -- "$root/etc/resolv.conf"
 
 copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
 # The driver dependencies select the matching Pixel 6a kernel.
-"${dnf[@]}" --repo="$copr_repo" --best install \
+"${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
     dracut \
     e2fsprogs \
     selinux-policy-targeted \
@@ -141,26 +141,44 @@ copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
     pixel6a-mesa-g78 \
     pixel6a-nfc-kernel51 \
     pixel6a-phosh-gdk \
-    pixel6a-wifi-vendor-kernel51
-"${dnf[@]}" install \
+    pixel6a-wifi-vendor-kernel51 \
     @phosh-desktop \
+    acl \
+    alsa-utils \
+    chrony \
+    dbus-daemon \
+    desktop-file-utils \
+    dtc \
+    ffmpeg-free \
+    gnome-control-center \
+    gstreamer1-plugin-libav \
     grim \
+    libcamera-tools \
+    mpv \
+    nautilus \
+    pipewire-utils \
+    python3-gobject \
     seatd \
     wtype \
     upower \
     gnome-keyring \
     gnome-bluetooth \
     pipewire \
-    systemd-pam
-chroot "$root" useradd --uid 1000 --create-home pixel6a
-chroot "$root" authselect select local --force
+    systemd-pam \
+    v4l-utils
 cp -a --no-preserve=ownership "$repo/system-config/." "$root/"
+chroot "$root" useradd --uid 1000 --groups audio,video,render,input --create-home pixel6a
+chroot "$root" authselect select local --force
+chroot "$root" dconf update
 install -m 0644 /dev/null "$root/.pixel6a-fedora-root"
+# Use the build time as the minimum system clock value on first boot.
+install -m 0644 /dev/null "$root/usr/lib/clock-epoch"
 # NFC setup requires CPU guard and native Phosh services that are not packaged.
 systemctl --root="$root" disable pixel6a-nfc-setup51.service
 # Select greetd as the image display manager.
 systemctl --root="$root" disable phrog.service
-systemctl --root="$root" --force enable greetd.service NetworkManager.service
+systemctl --root="$root" --force enable \
+    greetd.service NetworkManager.service sshd.service chronyd.service
 read -r uuid < /proc/sys/kernel/random/uuid
 printf 'UUID=%s / ext4 defaults,x-systemd.growfs 0 1\n' "$uuid" > "$root/etc/fstab"
 chmod 0644 "$root/etc/fstab"

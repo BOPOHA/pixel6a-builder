@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+[Desktop Entry]
+Type=Application
+Name=Settings
+Icon=org.gnome.Settings
+Exec=/usr/bin/env XDG_CURRENT_DESKTOP=GNOME /usr/bin/gnome-control-center
+Terminal=false
+DBusActivatable=false
+Categories=GTK;GNOME;Settings;

@@ -1,0 +1,8 @@
+[Default Applications]
+inode/directory=org.gnome.Nautilus.desktop
+video/mp4=mpv.desktop
+video/x-matroska=mpv.desktop
+video/webm=mpv.desktop
+audio/mpeg=mpv.desktop
+audio/flac=mpv.desktop
+audio/x-wav=mpv.desktop

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+[org/gnome/desktop/session]
+idle-delay=uint32 0
+
+[org/gnome/desktop/screensaver]
+lock-enabled=false
+
+[org/gnome/settings-daemon/plugins/power]
+sleep-inactive-ac-type='nothing'
+sleep-inactive-battery-type='nothing'
+
+[sm/puri/phosh/lockscreen]
+require-unlock=false
