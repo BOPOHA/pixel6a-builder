@@ -29,6 +29,10 @@ The build does not need `sudo` or container storage.
 make build
 ```
 
+The boot parameters and `fstab` use `PARTLABEL=userdata`.
+This is the name of the existing GPT partition on the phone.
+No filesystem UUID or device-specific partition UUID is needed.
+
 To check the namespace and ID mappings, run:
 
 ```sh
@@ -71,7 +75,9 @@ The image includes these 14 driver and desktop packages from `pixel6a-copr/drive
 The image also installs `pixel6a-boot-support` for USB networking and root checks.
 Its sources are in `pixel6a-copr/drivers/pixel6a-boot-support/`.
 Build this RPM once per package version in COPR. Reuse it for each image build.
-COPR build `11590825` supplies the signed `1-1.fc45.noarch` RPM.
+The PARTLABEL build requires `pixel6a-boot-support >= 1-2`.
+Release 1 accepts only a filesystem UUID and cannot verify this boot image.
+Commit and build the updated package in COPR before building these images.
 The builder does not copy boot service scripts or a dracut module.
 DNF supplies `dracut` and `iproute` as dependencies of this RPM.
 
@@ -131,7 +137,8 @@ NetworkManager keeps the phone address at `172.16.42.1/24` without a default rou
 Set the host USB interface to `172.16.42.2/24` without a gateway.
 Set `rd.pixel6a.usb=rndis` or `rd.pixel6a.usb=off` in `config/boot.cmdline`
 to change the default ECM mode.
-The RPM checks `PARTLABEL=userdata`, ext4, the paired UUID, and the Fedora marker.
+The RPM checks for one UFS partition with `PARTLABEL=userdata`, ext4,
+and the Fedora marker.
 It does not use the filesystem label for root verification.
 The package README contains the USB setup and root check instructions.
 The builder disables `phrog.service` and selects `greetd.service` as the display manager.
@@ -150,10 +157,10 @@ It creates a user namespace with the same ID mappings.
 
 Each successful build writes these files to a new `out/images.*` directory.
 
-- `boot.img` contains the kernel and initramfs. It uses the filesystem UUID
-  created for the matching `userdata.img`.
+- `boot.img` contains the kernel and initramfs. It uses `root=PARTLABEL=userdata`
+  for the phone's existing `userdata` partition.
 - `userdata.img` is an 8 GiB ext4 filesystem with Fedora 45, Phosh,
-  the Pixel 6a driver RPMs, and the same initramfs.
+  the Pixel 6a driver RPMs, and the same initramfs. Its `fstab` uses `PARTLABEL=userdata`.
 
 Run the separate boot image checks before device tests:
 
@@ -161,7 +168,8 @@ Run the separate boot image checks before device tests:
 make check-boot BOOT_IMAGE=out/images.EXAMPLE/boot.img
 ```
 
-The checks verify the AVB hash, boot header, OS fields, `reboot=w`, and legacy LZ4 data.
+The checks verify the AVB hash, boot header, OS fields, `reboot=w`, `root=PARTLABEL=userdata`,
+and legacy LZ4 data.
 They do not prove that the phone can boot the image.
 To compare the packed data with the build inputs, run
 `bash check-boot.sh BOOT_IMAGE KERNEL_IMAGE INITRAMFS_IMAGE`.
@@ -181,3 +189,36 @@ make vendor-boot STOCK_VENDOR_BOOT=/path/to/stock/vendor_boot.img VENDOR_OUT=out
 ```
 
 This target currently exits with status 2 and creates no output files.
+
+To flash the image pair, use an unlocked Pixel 6a in bootloader Fastboot mode.
+Power off the phone. Hold Volume Down and Power, then connect USB.
+The current slot must already contain a compatible Fedora `vendor_boot.img`.
+
+Check the device before flashing:
+
+```sh
+fastboot devices
+fastboot getvar product
+fastboot getvar unlocked
+fastboot getvar is-userspace
+fastboot getvar current-slot
+```
+
+The expected values are `bluejay`, `yes`, `no`, and slot `a` or `b`.
+Flashing `userdata.img` deletes the existing data in `userdata`.
+Use both images from the same build directory.
+From the repository root, replace `EXAMPLE` with your build directory name:
+
+```sh
+cd out/images.EXAMPLE
+fastboot -S 128M flash userdata userdata.img &&
+fastboot --slot=current flash boot boot.img &&
+fastboot reboot
+```
+
+Use 128 MiB transfer chunks. This size passed the device flash test.
+The bootloader rejected a 256 MiB chunk with `unsupported image size`.
+The initial `Invalid sparse file format at header magic` message is expected
+for the raw ext4 image. Fastboot then sends sparse chunks.
+If a transfer fails, keep the phone in Fastboot mode and repeat the command block.
+Wait for SELinux relabeling and the automatic restart on first boot.

@@ -129,7 +129,7 @@ copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
 # The driver dependencies select the matching Pixel 6a kernel.
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
     e2fsprogs \
-    pixel6a-boot-support \
+    'pixel6a-boot-support >= 1-2' \
     selinux-policy-targeted \
     wpa_supplicant \
     pixel6a-amplifiers-kernel51 \
@@ -181,8 +181,7 @@ systemctl --root="$root" disable pixel6a-nfc-setup51.service
 systemctl --root="$root" disable phrog.service
 systemctl --root="$root" --force enable \
     greetd.service NetworkManager.service sshd.service chronyd.service pixel6a-usb.service
-read -r uuid < /proc/sys/kernel/random/uuid
-printf 'UUID=%s / ext4 defaults,x-systemd.growfs 0 1\n' "$uuid" > "$root/etc/fstab"
+printf 'PARTLABEL=userdata / ext4 defaults,x-systemd.growfs 0 1\n' > "$root/etc/fstab"
 chmod 0644 "$root/etc/fstab"
 
 # Request SELinux relabeling on first boot.
@@ -205,7 +204,7 @@ dracut --sysroot "$root" --tmpdir "$work" --conf "$repo/config/dracut.conf" \
     --no-hostonly --no-hostonly-cmdline --no-early-microcode --nostrip --lz4 \
     "$initramfs" "$kernel_release"
 
-cmdline="$(< "$repo/config/boot.cmdline") root=UUID=$uuid"
+cmdline="$(< "$repo/config/boot.cmdline") root=PARTLABEL=userdata"
 mkbootimg --header_version 4 --os_version 17.0.0 --os_patch_level 2026-12 \
     --kernel "$kernel" --ramdisk "$initramfs" --cmdline "$cmdline" --output "$boot_image"
 read -r salt _ < <(sha256sum "$boot_image")
@@ -218,7 +217,7 @@ umount --recursive "$root"
 userdata_image=$pair/userdata.img
 install -m 0600 /dev/null "$userdata_image"
 truncate -s 8G "$userdata_image"
-mkfs.ext4 -F -b 4096 -L fedora-root -U "$uuid" -d "$root" "$userdata_image"
+mkfs.ext4 -F -b 4096 -L fedora-root -d "$root" "$userdata_image"
 
 # UID and GID 0 in the user namespace map to the host user.
 chown 0:0 "$pair" "$pair/"*

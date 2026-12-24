@@ -28,11 +28,15 @@ grep -Fxq 'os version: 17.0.0' "$work/boot-info.txt" || die 'Expected OS version
 grep -Fxq 'os patch level: 2026-12' "$work/boot-info.txt" || die 'Expected OS patch level 2026-12.'
 read -ra cmdline <<< "$(grep '^command line args:' "$work/boot-info.txt")"
 reboot_args=()
+root_args=()
 for arg in "${cmdline[@]}"; do
     [[ $arg != reboot=* ]] || reboot_args+=("${arg#reboot=}")
+    [[ $arg != root=* ]] || root_args+=("${arg#root=}")
 done
 [[ ${#reboot_args[@]} == 1 && ${reboot_args[0]} == w ]] ||
     die 'Use one reboot=w boot parameter for a normal restart.'
+[[ ${#root_args[@]} == 1 && ${root_args[0]} == PARTLABEL=userdata ]] ||
+    die 'Use one root=PARTLABEL=userdata boot parameter.'
 for file in kernel ramdisk; do
     [[ -s $work/unpacked/$file ]] || die "The boot image has no $file data."
     magic=$(od -An -N4 -tx1 "$work/unpacked/$file")
