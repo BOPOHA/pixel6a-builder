@@ -39,26 +39,18 @@ if ! rpm -q "${host_packages[@]}" >/dev/null; then
     dnf5 --disablerepo='*' --enablerepo=fedora --enablerepo=updates -y install \
         "${host_packages[@]}"
 fi
-if [[ ! -c /dev/loop-control ]]; then
-    modprobe loop
-fi
-losetup --find >/dev/null || die 'Make a loop device available on the build host.'
 
 out=$repo/out
 mkdir -p -m 0755 -- "$out"
 work=$(mktemp -d "$out/.build.XXXXXXXX")
 root=$work/root
 pair=$work/images
-loop=
 cleanup() {
     if mountpoint -q "$root"; then
         umount --recursive "$root" || {
             printf 'Unmount %s before you remove the build files.\n' "$root" >&2
             return 1
         }
-    fi
-    if [[ -n $loop ]]; then
-        losetup -d "$loop" || return
     fi
     rm -rf -- "$work"
 }
@@ -68,12 +60,7 @@ trap 'exit 143' TERM
 
 mkdir -m 0755 -- "$root"
 mkdir -m 0700 -- "$pair"
-install -m 0600 /dev/null "$pair/userdata.img"
-truncate -s 8G "$pair/userdata.img"
-loop=$(losetup --find --show --sector-size 4096 "$pair/userdata.img")
-mkfs.ext4 -F -L fedora-root "$loop"
-mount "$loop" "$root"
-chmod 0755 "$root"
+mount --bind "$root" "$root"
 install -d -m 0755 "$root"/{proc,sys,dev,run}
 for path in proc sys dev; do
     mount --rbind "/$path" "$root/$path"
@@ -140,7 +127,7 @@ chroot "$root" useradd --uid 1000 --create-home pixel6a
 chroot "$root" authselect select local --force
 cp -a --no-preserve=ownership "$repo/system-config/." "$root/"
 systemctl --root="$root" enable greetd.service NetworkManager.service
-uuid=$(blkid -s UUID -o value "$loop")
+read -r uuid < /proc/sys/kernel/random/uuid
 printf 'UUID=%s / ext4 defaults,x-systemd.growfs 0 1\n' "$uuid" > "$root/etc/fstab"
 chmod 0644 "$root/etc/fstab"
 
@@ -172,8 +159,10 @@ install -D -m 0600 "$initramfs" "$root/boot/initramfs-$kernel_release.img"
 setfiles -F -e "$root/proc" -e "$root/sys" -e "$root/dev" -e "$root/run" \
     -r "$root" "$root/etc/selinux/targeted/contexts/files/file_contexts" "$root"
 umount --recursive "$root"
-losetup -d "$loop"
-loop=
+userdata_image=$pair/userdata.img
+install -m 0600 /dev/null "$userdata_image"
+truncate -s 8G "$userdata_image"
+mkfs.ext4 -F -b 4096 -L fedora-root -U "$uuid" -d "$root" "$userdata_image"
 
 chown --reference="$repo" "$pair" "$pair/"*
 published=$out/images.${work##*.}
