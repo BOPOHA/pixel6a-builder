@@ -12,7 +12,8 @@ required host packages. The image uses Fedora 45. DNF skips signature
 checks for the first transaction, which installs the Fedora signing
 keys and their dependencies. The later transactions check signatures.
 The builder uses `dnf5 copr enable` in the image root to add
-`vorona/pixel6a-copr` and install the signed kernel 51 RPM.
+`vorona/pixel6a-copr` and install the latest signed `kernel-pixel6a` RPM
+for Fedora 45 aarch64. The boot image uses the kernel from that package.
 
 The build host or CI runner needs mount permissions and a free loop
 device. On x86_64, enable QEMU binfmt for aarch64.
