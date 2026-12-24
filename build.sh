@@ -60,8 +60,6 @@ fedora_key=file://$root/usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-45-aarch64
 "${dnf[@]}" --use-host-config \
     --setopt="fedora.gpgkey=$fedora_key" --setopt="updates.gpgkey=$fedora_key" install \
     fedora-release \
-    fedora-repos \
-    dnf5 \
     dnf5-plugins
 
 # Copy the host DNS settings to enable COPR in the image root.
@@ -71,39 +69,20 @@ rm -- "$root/etc/resolv.conf"
 
 copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
 "${dnf[@]}" --repo="$copr_repo" --best install \
-    systemd \
-    systemd-udev \
     dracut \
-    bash \
-    coreutils \
-    util-linux \
     e2fsprogs \
-    kmod \
-    passwd \
-    shadow-utils \
     selinux-policy-targeted \
-    policycoreutils \
-    libselinux-utils \
-    dbus-broker \
     iproute \
-    NetworkManager \
-    NetworkManager-wifi \
     wpa_supplicant \
-    bluez \
     kernel-pixel6a
 "${dnf[@]}" install \
     @phosh-desktop \
-    xorg-x11-server-Xwayland \
     grim \
     seatd \
     wtype \
     upower \
     gnome-keyring \
     gnome-bluetooth \
-    stevia \
-    stevia-phosh-osk-provider \
-    greetd \
-    authselect \
     systemd-pam
 chroot "$root" useradd --uid 1000 --create-home pixel6a
 chroot "$root" authselect select local --force
