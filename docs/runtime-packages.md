@@ -10,6 +10,9 @@ packages listed in `pixel6a-private/scripts/integration-manifest.py`.
 It selects package names that are not already dependencies.
 The full OpenH264 codec comes from `fedora-cisco-openh264`.
 The image still uses Pixman because native startup is not yet packaged.
+USB networking and root verification belong to `pixel6a-boot-support`.
+Its source is now in `pixel6a-copr/drivers/pixel6a-boot-support/`.
+COPR build `11590825` supplies its signed `1-1.fc45.noarch` RPM.
 
 | Finding | Current image | Remaining RPM work |
 | --- | --- | --- |
@@ -24,7 +27,7 @@ The image still uses Pixman because native startup is not yet packaged.
 | NFC | Driver RPM is installed; startup is disabled | Correct the unit dependencies and package its complete startup checks. |
 | Camera | GPIO driver and Fedora camera tools are installed | Package GPIO startup. Camera capture is not implemented. |
 | Clock | Systemd uses the build time as its clock epoch; Chrony is enabled | Check clock correction on the phone. |
-| Storage | The initramfs and root contain the partition protection udev rule | Package the runtime root-partition checks if they are still needed. |
+| Storage and USB | The builder selects the signed `pixel6a-boot-support` RPM for root checks, partition protection, and USB networking | Test the image on the phone. |
 | Video | Fedora players and codecs are installed | Add MFC and GStreamer V4L2 package sources, MFC startup, and the Showtime launcher. |
 | Firmware | Fedora `linux-firmware` is installed | Supply the missing device firmware through a separate local package. |
 
@@ -48,6 +51,7 @@ Use these steps to finish the COPR packages:
 
 2. Add a `pixel6a-runtime` source package to `pixel6a-copr/drivers/`.
    This is a proposed package. It is not yet available in COPR.
+   Keep USB networking and root checks in `pixel6a-boot-support`.
    Put scripts in `/usr/libexec/pixel6a/` and units in
    `/usr/lib/systemd/system/`. Use device subpackages when their dependencies
    differ. Require the matching driver RPMs and kernel ABI.

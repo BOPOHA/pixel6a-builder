@@ -37,7 +37,7 @@ done
 [[ -f /etc/os-release ]] || die 'Use a Fedora build host.'
 source /etc/os-release
 [[ $ID == fedora ]] || die 'Use a Fedora build host.'
-for tool in dnf5 dracut mkbootimg avbtool mkfs.ext4; do
+for tool in dnf5 dracut lz4 mkbootimg avbtool mkfs.ext4; do
     command -v "$tool" >/dev/null || die "Install $tool on the build host."
 done
 if [[ $(uname -m) != aarch64 ]]; then
@@ -127,10 +127,9 @@ rm -- "$root/etc/resolv.conf"
 copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
 # The driver dependencies select the matching Pixel 6a kernel.
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
-    dracut \
     e2fsprogs \
+    pixel6a-boot-support \
     selinux-policy-targeted \
-    iproute \
     wpa_supplicant \
     pixel6a-amplifiers-kernel51 \
     pixel6a-battery-kernel51 \
@@ -178,7 +177,7 @@ systemctl --root="$root" disable pixel6a-nfc-setup51.service
 # Select greetd as the image display manager.
 systemctl --root="$root" disable phrog.service
 systemctl --root="$root" --force enable \
-    greetd.service NetworkManager.service sshd.service chronyd.service
+    greetd.service NetworkManager.service sshd.service chronyd.service pixel6a-usb.service
 read -r uuid < /proc/sys/kernel/random/uuid
 printf 'UUID=%s / ext4 defaults,x-systemd.growfs 0 1\n' "$uuid" > "$root/etc/fstab"
 chmod 0644 "$root/etc/fstab"
@@ -199,7 +198,9 @@ boot_image=$pair/boot.img
 mkdir "$work/dracut-conf"
 export DRACUT_INSTALL=/usr/lib/dracut/dracut-install
 dracut --sysroot "$root" --tmpdir "$work" --conf "$repo/config/dracut.conf" \
-    --confdir "$work/dracut-conf" --logfile "$work/dracut.log" "$initramfs" "$kernel_release"
+    --confdir "$work/dracut-conf" --logfile "$work/dracut.log" \
+    --no-hostonly --no-hostonly-cmdline --no-early-microcode --nostrip --lz4 \
+    "$initramfs" "$kernel_release"
 
 cmdline="$(< "$repo/config/boot.cmdline") root=UUID=$uuid"
 mkbootimg --header_version 4 --os_version 17.0.0 --os_patch_level 2026-12 \

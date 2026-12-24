@@ -54,7 +54,7 @@ and the Fedora desktop packages in one transaction.
 The transaction also enables `fedora-cisco-openh264` for the full OpenH264 codec.
 The boot image uses the kernel from the COPR package.
 
-The image includes all 14 main packages from `pixel6a-copr/drivers/`:
+The image includes these 14 driver and desktop packages from `pixel6a-copr/drivers/`:
 
 | Function | RPM packages |
 | --- | --- |
@@ -67,6 +67,13 @@ The image includes all 14 main packages from `pixel6a-copr/drivers/`:
 | NFC | `pixel6a-nfc-kernel51` |
 | Phosh GDK and suspend mode | `pixel6a-phosh-gdk` |
 | Wi-Fi | `pixel6a-wifi-vendor-kernel51` |
+
+The image also installs `pixel6a-boot-support` for USB networking and root checks.
+Its sources are in `pixel6a-copr/drivers/pixel6a-boot-support/`.
+Build this RPM once per package version in COPR. Reuse it for each image build.
+COPR build `11590825` supplies the signed `1-1.fc45.noarch` RPM.
+The builder does not copy boot service scripts or a dracut module.
+DNF supplies `dracut` and `iproute` as dependencies of this RPM.
 
 The amplifiers package requires AOC. AOC requires GSA. GSA requires Trusty.
 The drivers require the matching kernel ABI. DNF supplies these dependencies.
@@ -98,6 +105,11 @@ On x86_64, enable QEMU binfmt for aarch64.
 
 The builder copies the files in `system-config/` into the Fedora image.
 The files in `config/` set the initramfs and boot parameters.
+Normal restarts use `reboot=w`. The boot repository keeps `reboot=c`
+in a separate cold-reset test image.
+The dracut command forces a generic initramfs with legacy LZ4 compression.
+It disables host-only settings, early microcode, and stripping.
+These command options override Fedora's dracut defaults.
 The user has UID 1000 and belongs to the `audio`, `video`, `render`, and `input` groups.
 Settings launchers come from `/etc/skel`. `useradd` gives the user ownership
 of these files. Dconf defaults start Phosh unlocked and disable idle suspend.
@@ -108,6 +120,17 @@ ALSA restore services and their udev rule are disabled.
 These audio settings need the packaged audio startup service before speakers work.
 Systemd uses `/usr/lib/clock-epoch` to set the initial minimum clock value.
 The builder enables SSH and Chrony with the Fedora unit files.
+SSH starts after Fedora mounts the root filesystem.
+The boot repository's initramfs SSH, RAM recovery timer, and watchdog tests
+are not included in this builder.
+USB networking starts in the initramfs and continues after boot.
+NetworkManager keeps the phone address at `172.16.42.1/24` without a default route.
+Set the host USB interface to `172.16.42.2/24` without a gateway.
+Set `rd.pixel6a.usb=rndis` or `rd.pixel6a.usb=off` in `config/boot.cmdline`
+to change the default ECM mode.
+The RPM checks `PARTLABEL=userdata`, ext4, the paired UUID, and the Fedora marker.
+It does not use the filesystem label for root verification.
+The package README contains the USB setup and root check instructions.
 The builder disables `phrog.service` and selects `greetd.service` as the display manager.
 The image requests SELinux relabeling on first boot.
 `config/boot.cmdline` sets `enforcing=0`.
@@ -128,3 +151,30 @@ Each successful build writes these files to a new `out/images.*` directory.
   created for the matching `userdata.img`.
 - `userdata.img` is an 8 GiB ext4 filesystem with Fedora 45, Phosh,
   the Pixel 6a driver RPMs, and the same initramfs.
+
+Run the separate boot image checks before device tests:
+
+```sh
+make check-boot BOOT_IMAGE=out/images.EXAMPLE/boot.img
+```
+
+The checks verify the AVB hash, boot header, OS fields, `reboot=w`, and legacy LZ4 data.
+They do not prove that the phone can boot the image.
+To compare the packed data with the build inputs, run
+`bash check-boot.sh BOOT_IMAGE KERNEL_IMAGE INITRAMFS_IMAGE`.
+Older images can contain a Zstd initramfs if the host had no `lz4` command.
+The builder now requires `lz4` to prevent this compression change.
+
+The `vendor_boot` partition contains device DTBs, vendor boot parameters,
+and a vendor ramdisk. A stock device can need a matching `vendor_boot.img`
+to start the Fedora kernel.
+`build-vendor-boot.sh` is a placeholder for this separate image builder.
+The planned builder will keep the DTBs from a verified stock Bluejay image,
+use an empty vendor ramdisk, and check the completed image.
+Keep the stock input outside this repository.
+
+```sh
+make vendor-boot STOCK_VENDOR_BOOT=/path/to/stock/vendor_boot.img VENDOR_OUT=out/vendor
+```
+
+This target currently exits with status 2 and creates no output files.
