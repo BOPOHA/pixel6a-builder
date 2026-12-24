@@ -12,12 +12,15 @@ sudo dnf5 --repo=fedora,updates install \
     e2fsprogs \
     kmod \
     lz4 \
-    policycoreutils \
+    podman \
     rpm \
     util-linux
 ```
 
-Clone this repository. Run the build as root.
+Clone this repository. Run the build as your host user.
+The script uses `podman unshare` to map the host user to UID and GID 0.
+The host user needs ranges in `/etc/subuid` and `/etc/subgid`.
+You can also run the build as root.
 
 ```sh
 make build
@@ -30,12 +33,14 @@ The builder uses `dnf5 copr enable` in the image root to add
 `vorona/pixel6a-copr` and install the latest signed `kernel-pixel6a` RPM
 for Fedora 45 aarch64. The boot image uses the kernel from that package.
 
-The build host or CI runner needs mount permissions for the temporary
-mounts in the Fedora root directory. On x86_64, enable QEMU binfmt for
-aarch64.
+The build host or CI runner must permit temporary mounts in the Fedora
+root directory. A build without host root access also needs user namespaces.
+On x86_64, enable QEMU binfmt for aarch64.
 
 The builder copies the files in `system-config/` into the Fedora image.
 The files in `config/` set the initramfs and boot parameters.
+The image requests SELinux relabeling on first boot.
+The system restarts after relabeling.
 
 Each successful build writes these files to a new `out/images.*` directory.
 

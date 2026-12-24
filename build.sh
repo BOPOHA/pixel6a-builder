@@ -8,13 +8,18 @@ die() {
     exit 1
 }
 
+# Use the Podman user namespace when the current UID is not 0.
+if [[ $EUID -ne 0 ]]; then
+    command -v podman >/dev/null || die 'Install podman on the build host or run as root.'
+    exec podman unshare bash -- "${BASH_SOURCE[0]}" "$@"
+fi
+
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
-[[ $EUID == 0 ]] || die 'Run the build as root.'
 [[ -f /etc/os-release ]] || die 'Use a Fedora build host.'
 source /etc/os-release
 [[ $ID == fedora ]] || die 'Use a Fedora build host.'
-for tool in dnf5 dracut mkbootimg avbtool setfiles mkfs.ext4; do
+for tool in dnf5 dracut mkbootimg avbtool mkfs.ext4; do
     command -v "$tool" >/dev/null || die "Install $tool on the build host."
 done
 if [[ $(uname -m) != aarch64 ]]; then
@@ -29,13 +34,25 @@ work=$(mktemp -d "$out/.build.XXXXXXXX")
 root=$work/root
 pair=$work/images
 cleanup() {
-    if mountpoint -q "$root"; then
-        umount --recursive "$root" || {
-            printf 'Unmount %s before you remove the build files.\n' "$root" >&2
-            return 1
+    local rc=$? command
+    if [[ -d $root ]] && mountpoint -q "$root"; then
+        if ! umount --lazy "$root"; then
+            printf 'Failed to unmount %s.\n' "$root" >&2
+            printf 'Remove the mounts and build files with:\n' >&2
+            printf -v command 'umount --lazy %q && rm -rf -- %q' "$root" "$work"
+            printf '  podman unshare bash -c %q\n' "$command" >&2
+            (( rc != 0 )) || rc=1
+            return "$rc"
+        fi
+    fi
+    if [[ -d $work ]]; then
+        rm -rf -- "$work" || {
+            printf 'Failed to remove %s. Run: podman unshare rm -rf -- %q\n' "$work" "$work" >&2
+            (( rc != 0 )) || rc=1
+            return "$rc"
         }
     fi
-    rm -rf -- "$work"
+    return "$rc"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -92,6 +109,11 @@ read -r uuid < /proc/sys/kernel/random/uuid
 printf 'UUID=%s / ext4 defaults,x-systemd.growfs 0 1\n' "$uuid" > "$root/etc/fstab"
 chmod 0644 "$root/etc/fstab"
 
+# Request SELinux relabeling on first boot.
+# A child user namespace cannot set security.selinux attributes.
+: > "$root/.autorelabel"
+chmod 0644 "$root/.autorelabel"
+
 kernel_images=("$root"/usr/lib/modules/*/Image.lz4)
 [[ ${#kernel_images[@]} == 1 && -f ${kernel_images[0]} && -s ${kernel_images[0]} ]] ||
     die 'Expected one Pixel 6a kernel image.'
@@ -114,15 +136,15 @@ avbtool add_hash_footer --image "$boot_image" --partition_name boot \
 chmod 0600 "$boot_image"
 install -D -m 0600 "$initramfs" "$root/boot/initramfs-$kernel_release.img"
 
-setfiles -F -e "$root/proc" -e "$root/sys" -e "$root/dev" -e "$root/run" \
-    -r "$root" "$root/etc/selinux/targeted/contexts/files/file_contexts" "$root"
-umount --recursive "$root"
+# Detach inherited mounts as one tree.
+umount --lazy "$root"
 userdata_image=$pair/userdata.img
 install -m 0600 /dev/null "$userdata_image"
 truncate -s 8G "$userdata_image"
 mkfs.ext4 -F -b 4096 -L fedora-root -U "$uuid" -d "$root" "$userdata_image"
 
-chown --reference="$repo" "$pair" "$pair/"*
+# In podman unshare, UID and GID 0 map to the host user.
+chown 0:0 "$pair" "$pair/"*
 published=$out/images.${work##*.}
 mv --update=none-fail -T -- "$pair" "$published"
 printf 'Built %s/boot.img and %s/userdata.img.\n' "$published" "$published"
