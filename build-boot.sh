@@ -107,7 +107,7 @@ copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
 dnf5 --releasever=45 --forcearch=aarch64 --installroot="$root" \
     --repo="fedora,updates,$copr_repo" --setopt=install_weak_deps=false \
     --setopt=gpgcheck=true --setopt=tsflags=notriggers --best -y \
-    install 'pixel6a-boot-support >= 1-5'
+    install 'pixel6a-boot-support >= 1-6'
 
 if [[ -n $PIXEL6A_AUTHORIZED_KEYS ]]; then
     export PIXEL6A_SSH_HOST_KEY=$work/ssh_host_ed25519_key

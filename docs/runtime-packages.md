@@ -12,10 +12,11 @@ The full OpenH264 codec comes from `fedora-cisco-openh264`.
 The image still uses Pixman because native startup is not yet packaged.
 USB networking and root verification belong to `pixel6a-boot-support`.
 Its source is now in `pixel6a-copr/drivers/pixel6a-boot-support/`.
-The current build requires release 1-5 or later of this package.
-COPR build `11591410` supplies release `1-5.fc45.noarch`.
-This release adds public key SSH to the initramfs for boot diagnostics.
-It also fixes the USB interface name pattern required by Linux 7.3.
+The current build requires release 1-6 or later of this package.
+COPR build `11591416` supplies release `1-6.fc45.noarch`.
+The package supplies public key SSH to the initramfs for boot diagnostics.
+It uses the USB interface name pattern required by Linux 7.3.
+Root verification uses the final boot parameter and runs before the root filesystem check.
 
 | Finding | Current image | Remaining RPM work |
 | --- | --- | --- |
@@ -25,14 +26,21 @@ It also fixes the USB interface name pattern required by Linux 7.3.
 | Audio | UCM profiles, WirePlumber settings, muted defaults, ALSA restore masks | Package audio setup, calibration checks, saved volume, and startup units. |
 | CPU | `cpufreq_dt` stays blocked from automatic loading | Package the thermal node, CPU setup, limits, and guard. |
 | Battery | Driver RPM is installed | Package gauge setup and the 80 percent charge policy timer. |
-| Display and GPU | Driver RPMs and private Mesa are installed | Package native node modules, startup, and monitoring. |
+| Display and GPU | Driver RPMs and private Mesa are installed; startup enables the checked simpledrm frame trigger from the kernel RPM | Package native node modules, startup, and monitoring. |
 | Wi-Fi and Bluetooth | Driver RPMs, BlueZ, NetworkManager, and interface names are installed | Package firmware setup, module loading, and controller startup. |
 | NFC | Driver RPM is installed; startup is disabled | Correct the unit dependencies and package its complete startup checks. |
 | Camera | GPIO driver and Fedora camera tools are installed | Package GPIO startup. Camera capture is not implemented. |
 | Clock | Systemd uses the build time as its clock epoch; Chrony is enabled | Check clock correction on the phone. |
-| Storage and USB | The builder requires `pixel6a-boot-support >= 1-5` for `PARTLABEL=userdata` checks, partition protection, USB networking, and initramfs SSH | Test the image on the phone. |
+| Storage and USB | The builder requires `pixel6a-boot-support >= 1-6`; USB SSH and the userdata root mount pass on the phone | Test a second boot. |
 | Video | Fedora players and codecs are installed | Add MFC and GStreamer V4L2 package sources, MFC startup, and the Showtime launcher. |
 | Firmware | Fedora `linux-firmware` is installed | Supply the missing device firmware through a separate local package. |
+
+The phone test confirms that Fedora mounts userdata and starts Phosh.
+No system units failed. The display frame counter advanced from 3 to 10
+after `pixel6a_display_handoff enable=1` enabled the frame trigger.
+The user confirmed physical screen output. The two startup settings are
+also installed on the phone. Automatic loading on a second boot still
+needs a test.
 
 The static audio and interface settings come from the private notebook's
 `device/config/` and `device/ucm2/Pixel6a-AOC/` files. They contain no device

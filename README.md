@@ -76,11 +76,15 @@ The image includes these 14 driver and desktop packages from `pixel6a-copr/drive
 The image also installs `pixel6a-boot-support` for USB networking and root checks.
 Its sources are in `pixel6a-copr/drivers/pixel6a-boot-support/`.
 Build this RPM once per package version in COPR. Reuse it for each image build.
-The current build requires `pixel6a-boot-support >= 1-5`.
+The current build requires `pixel6a-boot-support >= 1-6`.
 Release 1 accepts only a filesystem UUID and cannot verify this boot image.
 Release `1-5` supplies SSH for initramfs boot diagnostics and a USB startup fix.
 The USB interface setting uses `p6a-usb%d`. Linux requires this name pattern.
 It creates `p6a-usb0` when the first USB function starts.
+Release `1-6` checks the final root parameter after the bootloader adds its parameters.
+The bootloader can add `root=/dev/ram0` before `root=PARTLABEL=userdata`.
+Verification must use the same final value as systemd.
+It also runs before `systemd-fsck-root.service` checks userdata.
 The builder does not copy boot service scripts or a dracut module.
 DNF supplies `dracut` and `iproute` as dependencies of this RPM.
 
@@ -107,6 +111,17 @@ The builder disables `pixel6a-nfc-setup51.service`. That service requires
 These services are not supplied by this driver set.
 The display configuration still selects the Pixman renderer.
 Native display and GPU startup must be supplied before it can select GLES2.
+The image loads `pixel6a_display_handoff` with `enable=1` at startup.
+This module comes from `kernel-pixel6a`. It enables the frame trigger that
+the bootloader leaves disabled. Without this step, Phosh can render frames
+while the panel still shows the Google logo.
+The module checks the Bluejay display settings before it changes the trigger.
+It restores the trigger if no new frame appears, on removal, or at restart.
+This supplies simpledrm output. Native display, brightness, and display wake
+still need separate work.
+The two settings are in `system-config/etc/modules-load.d/pixel6a-display.conf`
+and `system-config/etc/modprobe.d/pixel6a-display.conf`.
+They are installed in userdata. A boot-only build does not update these settings.
 
 The build host or CI runner must permit temporary mounts in the Fedora
 root directory. A build without host root access also needs user namespaces.

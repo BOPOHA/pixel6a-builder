@@ -135,7 +135,7 @@ copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
 # The driver dependencies select the matching Pixel 6a kernel.
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
     e2fsprogs \
-    'pixel6a-boot-support >= 1-5' \
+    'pixel6a-boot-support >= 1-6' \
     selinux-policy-targeted \
     wpa_supplicant \
     pixel6a-amplifiers-kernel51 \
