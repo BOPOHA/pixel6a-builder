@@ -23,23 +23,6 @@ if [[ $(uname -m) != aarch64 ]]; then
         die 'Use a Fedora aarch64 host or enable aarch64 execution with QEMU binfmt.'
 fi
 
-host_packages=(
-    android-tools
-    binutils
-    cpio
-    dracut
-    e2fsprogs
-    kmod
-    lz4
-    policycoreutils
-    rpm
-    util-linux
-)
-if ! rpm -q "${host_packages[@]}" >/dev/null; then
-    dnf5 --disablerepo='*' --enablerepo=fedora --enablerepo=updates -y install \
-        "${host_packages[@]}"
-fi
-
 out=$repo/out
 mkdir -p -m 0755 -- "$out"
 work=$(mktemp -d "$out/.build.XXXXXXXX")

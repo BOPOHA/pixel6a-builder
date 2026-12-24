@@ -1,14 +1,29 @@
 # Pixel 6a builder
 
 Use a Fedora aarch64 host with DNF5, Internet access, Git, and Make.
-Clone this repository and run the build.
+Install the build packages on the host.
+
+```sh
+sudo dnf5 --repo=fedora,updates install \
+    android-tools \
+    binutils \
+    cpio \
+    dracut \
+    e2fsprogs \
+    kmod \
+    lz4 \
+    policycoreutils \
+    rpm \
+    util-linux
+```
+
+Clone this repository and run the build as root or use passwordless sudo.
 
 ```sh
 make build
 ```
 
-Run as root or use passwordless sudo. The build installs the
-required host packages. The image uses Fedora 45. DNF skips signature
+The image uses Fedora 45. DNF skips signature
 checks for the first transaction, which installs the Fedora signing
 keys and their dependencies. The later transactions check signatures.
 The builder uses `dnf5 copr enable` in the image root to add
