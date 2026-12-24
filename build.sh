@@ -14,18 +14,19 @@ if [[ $EUID != 0 ]]; then
     exec sudo -- bash "$repo/build.sh"
 fi
 
-[[ -f /etc/os-release ]] || die 'Use a Fedora 45 build host.'
+[[ -f /etc/os-release ]] || die 'Use a Fedora build host.'
 source /etc/os-release
-[[ $ID == fedora && $VERSION_ID == 45 ]] || die 'Use a Fedora 45 build host.'
+[[ $ID == fedora ]] || die 'Use a Fedora build host.'
+command -v dnf5 >/dev/null || die 'Install DNF5 on the build host.'
 if [[ $(uname -m) != aarch64 ]]; then
     grep -qx enabled /proc/sys/fs/binfmt_misc/qemu-aarch64 2>/dev/null ||
         die 'Use a Fedora aarch64 host or enable aarch64 execution with QEMU binfmt.'
 fi
 
-host_packages=(android-tools binutils cpio dracut e2fsprogs fedora-gpg-keys
-               kmod lz4 policycoreutils rpm util-linux)
+host_packages=(android-tools binutils cpio dracut e2fsprogs kmod lz4
+               policycoreutils rpm util-linux)
 if ! rpm -q "${host_packages[@]}" >/dev/null; then
-    dnf --disablerepo='*' --enablerepo=fedora --enablerepo=updates -y install \
+    dnf5 --disablerepo='*' --enablerepo=fedora --enablerepo=updates -y install \
         "${host_packages[@]}"
 fi
 if [[ ! -c /dev/loop-control ]]; then
@@ -72,19 +73,24 @@ done
 mount -t tmpfs tmpfs "$root/run"
 
 dnf=(
-    dnf --releasever=45 --forcearch=aarch64 --installroot="$root"
+    dnf5 --releasever=45 --forcearch=aarch64 --installroot="$root"
     --setopt=install_weak_deps=false --setopt=gpgcheck=true -y
 )
-rpmkeys --root "$root" --import /usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-45-aarch64
-"${dnf[@]}" --use-host-config --repo=fedora,updates install \
-    fedora-release fedora-repos fedora-gpg-keys
+fedora_repos=(--use-host-config --repo=fedora,updates)
+"${dnf[@]}" "${fedora_repos[@]}" --nogpgcheck install fedora-gpg-keys
+fedora_key=file://$root/usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-45-aarch64
+"${dnf[@]}" "${fedora_repos[@]}" \
+    --setopt="fedora.gpgkey=$fedora_key" --setopt="updates.gpgkey=$fedora_key" \
+    install fedora-release fedora-repos dnf5 dnf5-plugins
 
-install -D -m 0644 "$repo/config/pixel6a-copr.repo" "$root/etc/yum.repos.d/pixel6a-copr.repo"
-key_path=usr/share/pki/rpm-gpg/RPM-GPG-KEY-pixel6a-copr
-install -D -m 0644 "$repo/config/RPM-GPG-KEY-pixel6a-copr" "$root/$key_path"
-rpmkeys --root "$root" --import "$root/$key_path"
-"${dnf[@]}" --repo=fedora,updates,pixel6a-copr install \
-    dnf5 systemd systemd-udev dracut bash coreutils \
+# Give the new image root DNS access while DNF enables COPR.
+install -m 0644 /etc/resolv.conf "$root/etc/resolv.conf"
+chroot "$root" dnf5 -y copr enable vorona/pixel6a-copr fedora-45-aarch64
+rm -- "$root/etc/resolv.conf"
+
+copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
+"${dnf[@]}" "--repo=fedora,updates,$copr_repo" install \
+    systemd systemd-udev dracut bash coreutils \
     util-linux e2fsprogs kmod passwd shadow-utils selinux-policy-targeted \
     policycoreutils libselinux-utils dbus-broker iproute NetworkManager NetworkManager-wifi \
     wpa_supplicant bluez kernel-pixel6a-7.3-51.fc45.aarch64
