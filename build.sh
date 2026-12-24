@@ -125,13 +125,23 @@ chroot "$root" dnf5 -y copr enable vorona/pixel6a-copr fedora-45-aarch64
 rm -- "$root/etc/resolv.conf"
 
 copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
+# The driver dependencies select the matching Pixel 6a kernel.
 "${dnf[@]}" --repo="$copr_repo" --best install \
     dracut \
     e2fsprogs \
     selinux-policy-targeted \
     iproute \
     wpa_supplicant \
-    kernel-pixel6a
+    pixel6a-amplifiers-kernel51 \
+    pixel6a-battery-kernel51 \
+    pixel6a-bluetooth-input-kernel51 \
+    pixel6a-camera-gpio-kernel51 \
+    pixel6a-display-native-kernel51 \
+    pixel6a-gpu-kernel51 \
+    pixel6a-mesa-g78 \
+    pixel6a-nfc-kernel51 \
+    pixel6a-phosh-gdk \
+    pixel6a-wifi-vendor-kernel51
 "${dnf[@]}" install \
     @phosh-desktop \
     grim \
@@ -140,10 +150,14 @@ copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
     upower \
     gnome-keyring \
     gnome-bluetooth \
+    pipewire \
     systemd-pam
 chroot "$root" useradd --uid 1000 --create-home pixel6a
 chroot "$root" authselect select local --force
 cp -a --no-preserve=ownership "$repo/system-config/." "$root/"
+install -m 0644 /dev/null "$root/.pixel6a-fedora-root"
+# NFC setup requires CPU guard and native Phosh services that are not packaged.
+systemctl --root="$root" disable pixel6a-nfc-setup51.service
 # Select greetd as the image display manager.
 systemctl --root="$root" disable phrog.service
 systemctl --root="$root" --force enable greetd.service NetworkManager.service

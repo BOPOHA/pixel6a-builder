@@ -48,8 +48,44 @@ The image uses Fedora 45. DNF skips signature
 checks for the first transaction, which installs the Fedora signing
 keys and their dependencies. The later transactions check signatures.
 The builder uses `dnf5 copr enable` in the image root to add
-`vorona/pixel6a-copr` and install the latest signed `kernel-pixel6a` RPM
-for Fedora 45 aarch64. The boot image uses the kernel from that package.
+`vorona/pixel6a-copr` for Fedora 45 aarch64.
+DNF installs the signed driver RPMs and their matching `kernel-pixel6a` RPM
+in one transaction. The boot image uses the kernel from that package.
+
+The image includes all 14 main packages from `pixel6a-copr/drivers/`:
+
+| Function | RPM packages |
+| --- | --- |
+| Kernel and secure processors | `kernel-pixel6a`, `pixel6a-trusty-kernel51`, `pixel6a-gsa-kernel51` |
+| Audio | `pixel6a-aoc-kernel51`, `pixel6a-amplifiers-kernel51` |
+| Battery | `pixel6a-battery-kernel51` |
+| Bluetooth and input | `pixel6a-bluetooth-input-kernel51` |
+| Camera GPIO | `pixel6a-camera-gpio-kernel51` |
+| Display and GPU | `pixel6a-display-native-kernel51`, `pixel6a-gpu-kernel51`, `pixel6a-mesa-g78` |
+| NFC | `pixel6a-nfc-kernel51` |
+| Phosh GDK and suspend mode | `pixel6a-phosh-gdk` |
+| Wi-Fi | `pixel6a-wifi-vendor-kernel51` |
+
+The amplifiers package requires AOC. AOC requires GSA. GSA requires Trusty.
+The drivers require the matching kernel ABI. DNF supplies these dependencies.
+The builder selects `pixel6a-gpu-kernel51` directly because Mesa also accepts
+older GPU packages. The image does not include driver development packages.
+It also includes the PipeWire daemon. The Phosh group alone does not install it
+when weak dependencies are disabled.
+
+The RPMs supply the modules, private Mesa libraries, and Phosh GDK settings.
+Most driver RPMs do not supply hardware startup services.
+The private exporter also supplies CPU limits, charge control, audio settings,
+firmware, and calibration files. These files still need suitable RPM packages.
+The MFC and GStreamer V4L2 packages from that exporter have no source directory
+in this driver set.
+
+The image contains `/.pixel6a-fedora-root`, which the packaged NFC helper checks.
+The builder disables `pixel6a-nfc-setup51.service`. That service requires
+`pixel6a-cpu-guard.service` and checks `pixel6a-native-phosh.service`.
+These services are not supplied by this driver set.
+The display configuration still selects the Pixman renderer.
+Native display and GPU startup must be supplied before it can select GLES2.
 
 The build host or CI runner must permit temporary mounts in the Fedora
 root directory. A build without host root access also needs user namespaces.
@@ -72,5 +108,5 @@ Each successful build writes these files to a new `out/images.*` directory.
 
 - `boot.img` contains the kernel and initramfs. It uses the filesystem UUID
   created for the matching `userdata.img`.
-- `userdata.img` is an 8 GiB ext4 filesystem with Fedora 45, basic Phosh,
-  and the same initramfs.
+- `userdata.img` is an 8 GiB ext4 filesystem with Fedora 45, Phosh,
+  the Pixel 6a driver RPMs, and the same initramfs.
