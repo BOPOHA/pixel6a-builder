@@ -57,6 +57,7 @@ On x86_64, enable QEMU binfmt for aarch64.
 
 The builder copies the files in `system-config/` into the Fedora image.
 The files in `config/` set the initramfs and boot parameters.
+The builder disables `phrog.service` and selects `greetd.service` as the display manager.
 The image requests SELinux relabeling on first boot.
 `config/boot.cmdline` sets `enforcing=0`.
 `system-config/etc/selinux/config` sets `SELINUX=permissive`.

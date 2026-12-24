@@ -144,7 +144,9 @@ copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
 chroot "$root" useradd --uid 1000 --create-home pixel6a
 chroot "$root" authselect select local --force
 cp -a --no-preserve=ownership "$repo/system-config/." "$root/"
-systemctl --root="$root" enable greetd.service NetworkManager.service
+# Select greetd as the image display manager.
+systemctl --root="$root" disable phrog.service
+systemctl --root="$root" --force enable greetd.service NetworkManager.service
 read -r uuid < /proc/sys/kernel/random/uuid
 printf 'UUID=%s / ext4 defaults,x-systemd.growfs 0 1\n' "$uuid" > "$root/etc/fstab"
 chmod 0644 "$root/etc/fstab"
