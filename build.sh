@@ -166,6 +166,8 @@ copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
     systemd-pam \
     v4l-utils
 cp -a --no-preserve=ownership "$repo/system-config/." "$root/"
+chmod 0700 "$root/root" "$root/root/.ssh"
+chmod 0600 "$root/root/.ssh/authorized_keys"
 chroot "$root" useradd --uid 1000 --groups audio,video,render,input --create-home pixel6a
 chroot "$root" authselect select local --force
 chroot "$root" dconf update

@@ -121,6 +121,8 @@ These audio settings need the packaged audio startup service before speakers wor
 Systemd uses `/usr/lib/clock-epoch` to set the initial minimum clock value.
 The builder enables SSH and Chrony with the Fedora unit files.
 SSH starts after Fedora mounts the root filesystem.
+`system-config/root/.ssh/authorized_keys` is empty by default.
+Add your SSH public key to this file before the image build to permit root SSH access.
 The boot repository's initramfs SSH, RAM recovery timer, and watchdog tests
 are not included in this builder.
 USB networking starts in the initramfs and continues after boot.
