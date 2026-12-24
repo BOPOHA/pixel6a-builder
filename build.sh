@@ -122,10 +122,6 @@ copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
     wpa_supplicant \
     bluez \
     kernel-pixel6a
-kernel_release=$(rpm --root "$root" -q --provides kernel-pixel6a |
-    awk '$1 == "kernel-pixel6a-uname-r" && $2 == "=" { print $3 }')
-[[ $kernel_release =~ ^[[:alnum:]_.+-]+$ ]] ||
-    die 'The installed kernel-pixel6a package must provide one kernel release.'
 "${dnf[@]}" --repo=fedora,updates install \
     @phosh-desktop \
     xorg-x11-server-Xwayland \
@@ -148,7 +144,12 @@ uuid=$(blkid -s UUID -o value "$loop")
 printf 'UUID=%s / ext4 defaults,x-systemd.growfs 0 1\n' "$uuid" > "$root/etc/fstab"
 chmod 0644 "$root/etc/fstab"
 
-kernel=$root/usr/lib/modules/$kernel_release/Image.lz4
+kernel_images=("$root"/usr/lib/modules/*/Image.lz4)
+[[ ${#kernel_images[@]} == 1 && -f ${kernel_images[0]} && -s ${kernel_images[0]} ]] ||
+    die 'Expected one Pixel 6a kernel image.'
+kernel=${kernel_images[0]}
+kernel_dir=${kernel%/*}
+kernel_release=${kernel_dir##*/}
 initramfs=$work/initramfs.img
 boot_image=$pair/boot.img
 mkdir "$work/dracut-conf"
