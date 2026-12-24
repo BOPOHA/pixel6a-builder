@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 umask 022
+export LANG=C LC_ALL=C
 
 die() {
     printf '%s\n' "$*" >&2

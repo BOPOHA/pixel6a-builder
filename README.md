@@ -104,6 +104,7 @@ root directory. A build without host root access also needs user namespaces.
 On x86_64, enable QEMU binfmt for aarch64.
 
 The builder copies the files in `system-config/` into the Fedora image.
+Build commands use the built-in `C` locale because the new image root can lack locale files.
 The files in `config/` set the initramfs and boot parameters.
 Normal restarts use `reboot=w`. The boot repository keeps `reboot=c`
 in a separate cold-reset test image.
