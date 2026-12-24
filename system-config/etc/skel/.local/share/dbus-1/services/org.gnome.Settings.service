@@ -1,4 +1,4 @@
 # SPDX-License-Identifier: MIT
 [D-BUS Service]
 Name=org.gnome.Settings
-Exec=/usr/bin/env XDG_CURRENT_DESKTOP=GNOME /usr/bin/gnome-control-center --gapplication-service
+Exec=/usr/bin/env XDG_CURRENT_DESKTOP=GNOME GSK_RENDERER=cairo /usr/bin/gnome-control-center --gapplication-service

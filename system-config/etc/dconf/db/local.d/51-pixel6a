@@ -11,3 +11,6 @@ sleep-inactive-battery-type='nothing'
 
 [sm/puri/phosh/lockscreen]
 require-unlock=false
+
+[sm/puri/phosh]
+app-filter-mode=@as []

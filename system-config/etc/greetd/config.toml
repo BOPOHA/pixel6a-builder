@@ -3,9 +3,9 @@
 vt = 1
 
 [default_session]
-command = "agreety --cmd '/usr/bin/env WLR_RENDERER=pixman XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Phosh:GNOME /usr/bin/phosh-session'"
+command = "agreety --cmd /usr/libexec/pixel6a/desktop-session.sh"
 user = "greetd"
 
 [initial_session]
-command = "/usr/bin/env WLR_RENDERER=pixman XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=Phosh:GNOME /usr/bin/phosh-session"
+command = "/usr/libexec/pixel6a/desktop-session.sh"
 user = "pixel6a"

@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MIT
+[D-BUS Service]
+Name=org.gnome.Showtime
+Exec=/usr/libexec/pixel6a/showtime-launch.sh --gapplication-service

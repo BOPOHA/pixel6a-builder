@@ -3,7 +3,8 @@
 Type=Application
 Name=Bluetooth
 Icon=bluetooth
-Exec=/usr/bin/env XDG_CURRENT_DESKTOP=GNOME /usr/bin/gnome-control-center bluetooth
+Exec=/usr/bin/env XDG_CURRENT_DESKTOP=GNOME GSK_RENDERER=cairo /usr/bin/gnome-control-center bluetooth
 Terminal=false
 DBusActivatable=false
 Categories=GTK;GNOME;Settings;X-GNOME-NetworkSettings;HardwareSettings;X-GNOME-Settings-Panel;X-GNOME-ConnectivitySettings;
+X-Purism-FormFactor=Workstation;Mobile;

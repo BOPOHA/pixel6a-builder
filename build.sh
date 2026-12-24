@@ -136,18 +136,12 @@ copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
     e2fsprogs \
     'pixel6a-boot-support >= 1-6' \
+    'pixel6a-runtime >= 1-5' \
+    pixel6a-mfc \
+    pixel6a-gstreamer-v4l2 \
     selinux-policy-targeted \
     wpa_supplicant \
-    pixel6a-amplifiers-kernel51 \
-    pixel6a-battery-kernel51 \
-    pixel6a-bluetooth-input-kernel51 \
-    pixel6a-camera-gpio-kernel51 \
-    pixel6a-display-native-kernel51 \
-    pixel6a-gpu-kernel51 \
-    pixel6a-mesa-g78 \
-    pixel6a-nfc-kernel51 \
     pixel6a-phosh-gdk \
-    pixel6a-wifi-vendor-kernel51 \
     @phosh-desktop \
     acl \
     alsa-utils \
@@ -171,8 +165,14 @@ copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
     gnome-bluetooth \
     pipewire \
     systemd-pam \
-    v4l-utils
+    v4l-utils \
+    zenity
 cp -a --no-preserve=ownership "$repo/system-config/." "$root/"
+# Stock firmware stays local and is not part of public Git.
+if [[ -d $repo/firmware ]]; then
+    cp -r -- "$repo/firmware/." "$root/usr/lib/firmware/"
+fi
+chmod 0755 "$root/usr/libexec/pixel6a/first-password.sh" "$root/usr/libexec/pixel6a/showtime-launch.sh"
 chmod 0700 "$root/root" "$root/root/.ssh"
 chmod 0600 "$root/root/.ssh/authorized_keys"
 chroot "$root" useradd --uid 1000 --groups audio,video,render,input --create-home pixel6a
@@ -181,12 +181,18 @@ chroot "$root" dconf update
 install -m 0644 /dev/null "$root/.pixel6a-fedora-root"
 # Use the build time as the minimum system clock value on first boot.
 install -m 0644 /dev/null "$root/usr/lib/clock-epoch"
-# NFC setup requires CPU guard and native Phosh services that are not packaged.
+# Use the runtime NFC service instead of the old startup service.
 systemctl --root="$root" disable pixel6a-nfc-setup51.service
 # Select greetd as the image display manager.
 systemctl --root="$root" disable phrog.service
 systemctl --root="$root" --force enable \
-    greetd.service NetworkManager.service sshd.service chronyd.service pixel6a-usb.service
+    greetd.service NetworkManager.service sshd.service chronyd.service pixel6a-usb.service \
+    pixel6a-battery-setup.service pixel6a-charge-policy.timer pixel6a-wifi-setup.service \
+    pixel6a-cpu-guard.service pixel6a-audio-setup.service pixel6a-audio-ready.service \
+    pixel6a-audio-state.service pixel6a-bluetooth-setup.service pixel6a-display-setup.service \
+    pixel6a-gpu-setup.service pixel6a-gpu-monitor.service pixel6a-camera-gpio-setup.service \
+    pixel6a-nfc-setup.service pixel6a-media-keys.service pixel6a-display-wake.service \
+    pixel6a-mfc.service pixel6a-first-password.service
 printf 'PARTLABEL=userdata / ext4 defaults,x-systemd.growfs 0 1\n' > "$root/etc/fstab"
 chmod 0644 "$root/etc/fstab"
 
@@ -229,7 +235,7 @@ install -D -m 0600 "$initramfs" "$root/boot/initramfs-$kernel_release.img"
 umount --recursive "$root"
 userdata_image=$pair/userdata.img
 install -m 0600 /dev/null "$userdata_image"
-truncate -s 8G "$userdata_image"
+truncate -s 3G "$userdata_image"
 mkfs.ext4 -F -b 4096 -L fedora-root -d "$root" "$userdata_image"
 
 # UID and GID 0 in the user namespace map to the host user.

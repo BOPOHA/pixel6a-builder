@@ -59,69 +59,25 @@ and the Fedora desktop packages in one transaction.
 The transaction also enables `fedora-cisco-openh264` for the full OpenH264 codec.
 The boot image uses the kernel from the COPR package.
 
-The image includes these 14 driver and desktop packages from `pixel6a-copr/drivers/`:
+The image installs `pixel6a-boot-support >= 1-6` and
+`pixel6a-runtime >= 1-5` with their signed driver dependencies.
+The runtime supplies protected battery, CPU, audio, radio, display, and
+GPU startup. It also supplies NFC, camera GPIO, media keys, and display
+wake helpers. Its source-built helper modules require the exact kernel ABI.
+The MFC and GStreamer packages supply H.264 decoding and a Video Player
+seek fix. The builder enables these startup services.
 
-| Function | RPM packages |
-| --- | --- |
-| Kernel and secure processors | `kernel-pixel6a`, `pixel6a-trusty-kernel51`, `pixel6a-gsa-kernel51` |
-| Audio | `pixel6a-aoc-kernel51`, `pixel6a-amplifiers-kernel51` |
-| Battery | `pixel6a-battery-kernel51` |
-| Bluetooth and input | `pixel6a-bluetooth-input-kernel51` |
-| Camera GPIO | `pixel6a-camera-gpio-kernel51` |
-| Display and GPU | `pixel6a-display-native-kernel51`, `pixel6a-gpu-kernel51`, `pixel6a-mesa-g78` |
-| NFC | `pixel6a-nfc-kernel51` |
-| Phosh GDK and suspend mode | `pixel6a-phosh-gdk` |
-| Wi-Fi | `pixel6a-wifi-vendor-kernel51` |
+The session runs as UID 1000. It selects GLES2 and private Mesa after the
+GPU check passes. Otherwise, it selects Pixman. Settings uses the Cairo
+GTK renderer. The user confirmed native screen output and brightness.
+See [driver checks](docs/driver-support.md) for results and open tests.
 
-The image also installs `pixel6a-boot-support` for USB networking and root checks.
-Its sources are in `pixel6a-copr/drivers/pixel6a-boot-support/`.
-Build this RPM once per package version in COPR. Reuse it for each image build.
-The current build requires `pixel6a-boot-support >= 1-6`.
-Release 1 accepts only a filesystem UUID and cannot verify this boot image.
-Release `1-5` supplies SSH for initramfs boot diagnostics and a USB startup fix.
-The USB interface setting uses `p6a-usb%d`. Linux requires this name pattern.
-It creates `p6a-usb0` when the first USB function starts.
-Release `1-6` checks the final root parameter after the bootloader adds its parameters.
-The bootloader can add `root=/dev/ram0` before `root=PARTLABEL=userdata`.
-Verification must use the same final value as systemd.
-It also runs before `systemd-fsck-root.service` checks userdata.
-The builder does not copy boot service scripts or a dracut module.
-DNF supplies `dracut` and `iproute` as dependencies of this RPM.
-
-The amplifiers package requires AOC. AOC requires GSA. GSA requires Trusty.
-The drivers require the matching kernel ABI. DNF supplies these dependencies.
-The builder selects `pixel6a-gpu-kernel51` directly because Mesa also accepts
-older GPU packages. The image does not include driver development packages.
-It also includes the PipeWire daemon. The Phosh group alone does not install it
-when weak dependencies are disabled.
-The image includes the 37 Fedora packages listed by the private exporter.
-DNF supplies packages that are already dependencies.
-This adds the audio, camera, media, Settings, Files, and time tools.
-
-The RPMs supply the modules, private Mesa libraries, and Phosh GDK settings.
-Most driver RPMs do not supply hardware startup services.
-The private exporter also supplies CPU limits, charge control, audio startup,
-firmware, and calibration files. These files still need suitable RPM packages.
-The MFC and GStreamer V4L2 packages from that exporter have no source directory
-in this driver set.
-
-The image contains `/.pixel6a-fedora-root`, which the packaged NFC helper checks.
-The builder disables `pixel6a-nfc-setup51.service`. That service requires
-`pixel6a-cpu-guard.service` and checks `pixel6a-native-phosh.service`.
-These services are not supplied by this driver set.
-The display configuration still selects the Pixman renderer.
-Native display and GPU startup must be supplied before it can select GLES2.
-The image loads `pixel6a_display_handoff` with `enable=1` at startup.
-This module comes from `kernel-pixel6a`. It enables the frame trigger that
-the bootloader leaves disabled. Without this step, Phosh can render frames
-while the panel still shows the Google logo.
-The module checks the Bluejay display settings before it changes the trigger.
-It restores the trigger if no new frame appears, on removal, or at restart.
-This supplies simpledrm output. Native display, brightness, and display wake
-still need separate work.
-The two settings are in `system-config/etc/modules-load.d/pixel6a-display.conf`
-and `system-config/etc/modprobe.d/pixel6a-display.conf`.
-They are installed in userdata. A boot-only build does not update these settings.
+Stock firmware stays in the ignored `firmware/` directory. The builder
+copies it into userdata. Supply matching stock files with the Linux file
+names listed in [runtime packages](docs/runtime-packages.md). Firmware,
+credentials, and factory calibration records stay out of public Git.
+Audio reads the phone's factory calibration from `persist` read-only.
+AOC loads once per boot. Speakers remain muted after normal startup.
 
 The build host or CI runner must permit temporary mounts in the Fedora
 root directory. A build without host root access also needs user namespaces.
@@ -142,10 +98,16 @@ The image also loads the touchscreen module and supplies Wi-Fi interface names,
 ALSA UCM profiles, WirePlumber settings, and muted audio defaults.
 The UCM speaker path requires the runtime calibration marker.
 ALSA restore services and their udev rule are disabled.
-These audio settings need the packaged audio startup service before speakers work.
+The enabled runtime services check protection firmware and calibration before speaker output.
 Systemd uses `/usr/lib/clock-epoch` to set the initial minimum clock value.
 The builder enables SSH and Chrony with the Fedora unit files.
 The Fedora SSH service starts after Fedora mounts the root filesystem.
+At first use, the phone shows a password dialog for `pixel6a`.
+Enter the same password twice. Use at least nine characters.
+Fedora can reject a weak password. Use Settings to change the password later.
+The service retains an existing password and runs the dialog as UID 1000.
+Cancel leaves the account locked. Restart the phone to try again.
+This option keeps automatic login and the current debug lock settings.
 `system-config/root/.ssh/authorized_keys` is empty by default.
 Add your SSH public key to this file before the image build to permit root SSH access.
 The boot repository's RAM recovery timer and watchdog tests
@@ -166,7 +128,7 @@ The image requests SELinux relabeling on first boot.
 These settings let the relabel service start before enforcement.
 Wait for relabeling and the automatic restart. No manual label command is needed.
 
-See [runtime package plan](docs/runtime-packages.md) for the remaining work.
+See [runtime packages](docs/runtime-packages.md) for package ownership.
 The builder does not read a private runtime archive or copy native binary helpers.
 
 Cleanup removes the temporary build files after recursive unmount succeeds.
@@ -177,8 +139,10 @@ Each successful full build writes these files to a new `out/images.*` directory.
 
 - `boot.img` contains the kernel and initramfs. It uses `root=PARTLABEL=userdata`
   for the phone's existing `userdata` partition.
-- `userdata.img` is an 8 GiB ext4 filesystem with Fedora 45, Phosh,
+- `userdata.img` is a 3 GiB ext4 filesystem with Fedora 45, Phosh,
   the Pixel 6a driver RPMs, and the same initramfs. Its `fstab` uses `PARTLABEL=userdata`.
+  On first boot, `x-systemd.growfs` expands it to fill the partition.
+  The build fails if the installed files do not fit in 3 GiB.
 
 Run the separate boot image checks before device tests:
 

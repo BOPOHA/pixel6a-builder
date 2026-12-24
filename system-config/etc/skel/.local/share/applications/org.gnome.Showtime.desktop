@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+[Desktop Entry]
+Name=Video Player
+Exec=/usr/libexec/pixel6a/showtime-launch.sh %U
+Icon=org.gnome.Showtime
+Terminal=false
+Type=Application
+Categories=GNOME;GTK;AudioVideo;Video;Player;
+MimeType=video/mp4;video/x-matroska;video/webm;video/mpeg;video/quicktime;video/x-msvideo;
+DBusActivatable=true
+X-Purism-FormFactor=Workstation;Mobile;

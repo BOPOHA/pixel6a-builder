@@ -1,115 +1,76 @@
 # Pixel 6a runtime packages
 
-The builder owns image settings. COPR owns hardware modules and runtime RPMs.
-DNF must install each runtime RPM with its dependencies.
-The build must not need the private Python exporter, `runtime.tar`,
-or files from a running phone.
+The builder owns image settings. COPR owns driver modules and hardware
+startup. DNF installs the runtime packages and their driver dependencies.
+The image build does not use the private Python exporter or old modules.
 
-The current builder includes the 14 main COPR packages and all 37 Fedora
-packages listed in `pixel6a-private/scripts/integration-manifest.py`.
-It selects package names that are not already dependencies.
-The full OpenH264 codec comes from `fedora-cisco-openh264`.
-The image still uses Pixman because native startup is not yet packaged.
-USB networking and root verification belong to `pixel6a-boot-support`.
-Its source is now in `pixel6a-copr/drivers/pixel6a-boot-support/`.
-The current build requires release 1-6 or later of this package.
-COPR build `11591416` supplies release `1-6.fc45.noarch`.
-The package supplies public key SSH to the initramfs for boot diagnostics.
-It uses the USB interface name pattern required by Linux 7.3.
-Root verification uses the final boot parameter and runs before the root filesystem check.
+| Package | Function |
+| --- | --- |
+| `pixel6a-boot-support >= 1-6` | Initramfs USB networking, SSH diagnostics, and userdata root checks. |
+| `pixel6a-runtime >= 1-5` | Battery, charge control, CPU protection, audio, radios, native display, GPU, camera GPIO, media keys, and display wake. |
+| `pixel6a-runtime-modules >= 1-2` | Seven source-built helper modules, checked Device Tree sources, and the GPU shader check. |
+| `pixel6a-mfc` | GS101 H.264 decoder and startup service. |
+| `pixel6a-gstreamer-v4l2` | GStreamer 1.28.10 seek fix for Video Player. |
+| `pixel6a-phosh-gdk` | Phosh GDK settings for the tested kernel and GTK version. |
 
-| Finding | Current image | Remaining RPM work |
-| --- | --- | --- |
-| User session | UID 1000, device groups, PAM, unlocked Phosh, Dconf defaults | Package native session environment after display and GPU startup pass. |
-| Desktop apps | Fedora apps, Settings and Bluetooth launchers, Settings D-Bus service, file associations | Package the private Mesa environment for native app rendering. |
-| Touch and keys | `fts_touch_spi` loads at startup | Package media keys and display wake helpers. |
-| Audio | UCM profiles, WirePlumber settings, muted defaults, ALSA restore masks | Package audio setup, calibration checks, saved volume, and startup units. |
-| CPU | `cpufreq_dt` stays blocked from automatic loading | Package the thermal node, CPU setup, limits, and guard. |
-| Battery | Driver RPM is installed | Package gauge setup and the 80 percent charge policy timer. |
-| Display and GPU | Driver RPMs and private Mesa are installed; startup enables the checked simpledrm frame trigger from the kernel RPM | Package native node modules, startup, and monitoring. |
-| Wi-Fi and Bluetooth | Driver RPMs, BlueZ, NetworkManager, and interface names are installed | Package firmware setup, module loading, and controller startup. |
-| NFC | Driver RPM is installed; startup is disabled | Correct the unit dependencies and package its complete startup checks. |
-| Camera | GPIO driver and Fedora camera tools are installed | Package GPIO startup. Camera capture is not implemented. |
-| Clock | Systemd uses the build time as its clock epoch; Chrony is enabled | Check clock correction on the phone. |
-| Storage and USB | The builder requires `pixel6a-boot-support >= 1-6`; USB SSH and the userdata root mount pass on the phone | Test a second boot. |
-| Video | Fedora players and codecs are installed | Add MFC and GStreamer V4L2 package sources, MFC startup, and the Showtime launcher. |
-| Firmware | Fedora `linux-firmware` is installed | Supply the missing device firmware through a separate local package. |
+Runtime release 1-3 ignores blank lines when it compares the generated
+display and GPU Device Tree sources. It keeps all hardware value checks.
+It also sets the tested amplifier volume after protection and calibration
+checks. Module release 1-2 aligns each Device Tree array to eight bytes.
+The kernel rejects an unaligned array. Release 1-4 makes the desktop slider
+and physical volume keys use the default output volume. Media role paths
+stay at full volume. The initial output is 35% with mute. Release 1-5 uses
+stock Bluejay amplifier gain 17 and selects the protected DSP path. The
+older gain 0 setting reduced the maximum sound level. The stock setting
+comes from [Google Bluejay mixer paths](https://android.googlesource.com/device/google/bluejay/+/refs/heads/main/audio/bluejay/config/mixer_paths.xml).
 
-The phone test confirms that Fedora mounts userdata and starts Phosh.
-No system units failed. The display frame counter advanced from 3 to 10
-after `pixel6a_display_handoff enable=1` enabled the frame trigger.
-The user confirmed physical screen output. The two startup settings are
-also installed on the phone. Automatic loading on a second boot still
-needs a test.
+The runtime requires the existing signed driver RPMs and matching kernel
+ABI. New package names do not include `kernel51`. Existing driver names
+remain until their sources change. COPR builds each package from public
+source. No source RPM is built on the host.
 
-The static audio and interface settings come from the private notebook's
-`device/config/` and `device/ucm2/Pixel6a-AOC/` files. They contain no device
-credentials or calibration records. The Settings launchers use Fedora
-commands directly. They do not need `desktop-app.sh`.
-The image uses standard application files for Software, Files, and mpv.
+`greetd` waits for hardware startup. The session runs as `pixel6a`, UID
+1000. It selects GLES2 and private Mesa only after the GPU check passes.
+Otherwise, it selects Pixman. Settings uses the Cairo GTK renderer.
+Launchers identify mobile apps so the Phosh filter does not hide them.
 
-Use these steps to finish the COPR packages:
+Video Player uses the private V4L2 plugin only while the Fedora GStreamer
+version is 1.28.10. It keeps a separate plugin registry. Other apps use
+their normal plugin paths. Rebuild the plugin before enabling this fix
+with a different GStreamer version.
 
-1. Add the missing native module sources to their device packages.
-   The private bundle contains `pixel6a_gsa_node.ko`,
-   `pixel6a_speaker_dsp.ko`, `pixel6a_thermal_node.ko`,
-   `pixel6a-bt-baud-probe.ko`, `display-dsi-node.ko`,
-   `display-dsi-read.ko`, and `gpu-node.ko`.
-   Build them from reviewed source against the exact kernel development RPM.
-   Keep source pins and license headers. Do not copy the old `.ko` files.
-   The current amplifiers RPM already supplies `pixel6a_speaker_node.ko`.
-   Add a CPU package for the thermal node if no existing package owns it.
+Stock firmware stays in the ignored `firmware/` directory. The builder
+copies it into `/usr/lib/firmware/`. Supply matching Bluejay stock files
+with these paths relative to `firmware/`:
 
-2. Add a `pixel6a-runtime` source package to `pixel6a-copr/drivers/`.
-   This is a proposed package. It is not yet available in COPR.
-   Keep USB networking and root checks in `pixel6a-boot-support`.
-   Put scripts in `/usr/libexec/pixel6a/` and units in
-   `/usr/lib/systemd/system/`. Use device subpackages when their dependencies
-   differ. Require the matching driver RPMs and kernel ABI.
-   Add command dependencies such as `alsa-utils`, `pipewire-utils`, `dtc`,
-   and `python3-gobject` to the subpackage that uses them.
-   The image can then remove package names that become runtime dependencies.
+| Function | Files |
+| --- | --- |
+| AOC | `aoc.bin` |
+| Speaker protection | `cs35l41-dsp1-spk-prot.wmfw`, `cs35l41-dsp1-spk-prot.bin`, `R-cs35l41-dsp1-spk-prot.bin` |
+| Wi-Fi | `updates/brcm/brcmfmac4389c1-pcie.bin`, `updates/brcm/brcmfmac4389c1-pcie.txt`, `updates/brcm/brcmfmac4389c1-pcie.txt_ES21`, `updates/brcm/brcmfmac4389c1-pcie.clm_blob` |
+| Bluetooth | `updates/brcm/BCM.hcd`, `updates/brcm/BCM4389C1.hcd`, `updates/brcm/BCM4389C1.google,gs101-bluejay.hcd` |
+| Video decoder | `pixel6a-mfc/mfc_fw.bin` |
 
-3. Port the 26 helpers listed by `RUNTIME` and the units listed by `UNITS`.
-   Also port the charge timer, storage helper, and MFC startup.
-   Review the four archive inputs separately:
-   `apply-speaker-calibration.py`, `gpio-chip-check.py`,
-   `nfc-control.py`, and `nfc-test-window.py`.
-   Replace `/usr/local` paths with the RPM paths.
-   Use the modules installed by RPM and standard `modprobe` lookup.
-   Remove assumptions about private module directories and a running phone.
+Use the stock Wi-Fi NVRAM file for both `.txt` names. Use the stock
+Bluetooth firmware for all three Bluetooth names. Keep both original
+speaker coefficient files. The MFC firmware must contain 722016 bytes.
+No firmware is committed.
 
-4. Update startup dependencies for the UID 1000 session through `greetd`.
-   The current NFC helper still checks `pixel6a-native-phosh.service`.
-   Replace that retired service check before enabling NFC in the image.
-   Enable hardware startup through RPM presets after its dependencies pass.
-   Keep firmware, calibration, kernel ABI, and thermal checks.
-   The old GPU helper accepts Mesa releases 3 and 4. COPR now supplies release 5.
-   Check that release before changing the helper's accepted versions.
+Audio reads factory calibration from `persist` with `ro,noload`. It
+requires both calibration checks and protection firmware before speaker
+output. AOC loads once per boot. Charge control keeps charging inhibited
+when battery data are missing or invalid. CPU protection uses checked
+thermal readings and frequency limits.
 
-5. Keep device firmware and factory calibration outside public source.
-   A local firmware RPM can own the required AOC, amplifier, Broadcom,
-   and MFC firmware files. It must contain no credentials or calibration records.
-   Read factory calibration from the device's `persist` partition read-only.
-   Speakers must stay disabled until the protection firmware and calibration
-   checks pass. Never load AOC firmware twice in one boot.
+First-use password setup belongs to the builder. It keeps the fixed
+`pixel6a` account. The dialog runs as UID 1000. A fixed system service
+sets only that account's first password. It retains an existing password.
+Passwords pass through memory and a pipe. They are not written to logs
+or temporary files. The root-owned completion file prevents another
+prompt. Cancel keeps the account locked and permits a retry on reboot.
+Automatic login and debug lock settings stay as before.
 
-6. Add the missing `pixel6a-mfc-kernel51` and `pixel6a-gstreamer-v4l2`
-   source packages to COPR. Keep the GStreamer override limited to Showtime.
-   These package sources are absent from the current `drivers/` directory.
+The signed runtime release 1-5 comes from [COPR build 11591514](https://copr.fedorainfracloud.org/coprs/build/11591514/).
+MFC and GStreamer come from builds 11591463 and 11591464.
 
-7. Build signed packages through COPR SCM. Do not build an SRPM on the host.
-   Add the published runtime package names to the builder's DNF transaction.
-   Remove the NFC disable command when its corrected startup passes.
-   Select GLES2 and the private Mesa environment only after native startup passes.
-
-The original exporter also selects debug power key behavior and extra Phosh
-plugins. These settings are not enabled here. Power keys keep Fedora behavior.
-The image disables idle locking and automatic idle suspend to match its
-password-free initial session. Manual suspend still needs device tests.
-Do not import recovery timers or old root desktop overrides as normal defaults.
-
-Check the final image with a regular user boot, hardware startup, muted audio,
-physical display wake, charge control, and a second boot.
-The private manifest marks normal user boot as pending and suspend as unqualified.
-Successful package resolution does not qualify these hardware functions.
+See [driver checks](driver-support.md) for device results and open tests.
