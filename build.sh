@@ -9,10 +9,6 @@ die() {
 }
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-if [[ $EUID != 0 ]]; then
-    command -v sudo >/dev/null || die 'Run make build as root or configure passwordless sudo.'
-    exec sudo -n -- bash "$repo/build.sh"
-fi
 
 [[ -f /etc/os-release ]] || die 'Use a Fedora build host.'
 source /etc/os-release

@@ -17,7 +17,7 @@ sudo dnf5 --repo=fedora,updates install \
     util-linux
 ```
 
-Clone this repository and run the build as root or use passwordless sudo.
+Clone this repository. Run the build as root.
 
 ```sh
 make build
