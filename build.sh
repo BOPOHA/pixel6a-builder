@@ -10,13 +10,17 @@ die() {
 
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
+[[ $EUID == 0 ]] || die 'Run the build as root.'
 [[ -f /etc/os-release ]] || die 'Use a Fedora build host.'
 source /etc/os-release
 [[ $ID == fedora ]] || die 'Use a Fedora build host.'
-command -v dnf5 >/dev/null || die 'Install DNF5 on the build host.'
+for tool in dnf5 dracut mkbootimg avbtool setfiles mkfs.ext4; do
+    command -v "$tool" >/dev/null || die "Install $tool on the build host."
+done
 if [[ $(uname -m) != aarch64 ]]; then
     grep -qx enabled /proc/sys/fs/binfmt_misc/qemu-aarch64 2>/dev/null ||
         die 'Use a Fedora aarch64 host or enable aarch64 execution with QEMU binfmt.'
+    export DRACUT_LDCONFIG=true
 fi
 
 out=$repo/out
@@ -49,25 +53,24 @@ mount -t tmpfs tmpfs "$root/run"
 
 dnf=(
     dnf5 --releasever=45 --forcearch=aarch64 --installroot="$root"
-    --setopt=install_weak_deps=false --setopt=gpgcheck=true -y
+    --repo=fedora,updates --setopt=install_weak_deps=false --setopt=gpgcheck=true -y
 )
-fedora_repos=(--use-host-config --repo=fedora,updates)
-"${dnf[@]}" "${fedora_repos[@]}" --nogpgcheck install fedora-gpg-keys
+"${dnf[@]}" --use-host-config --nogpgcheck install fedora-gpg-keys
 fedora_key=file://$root/usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-45-aarch64
-"${dnf[@]}" "${fedora_repos[@]}" \
+"${dnf[@]}" --use-host-config \
     --setopt="fedora.gpgkey=$fedora_key" --setopt="updates.gpgkey=$fedora_key" install \
     fedora-release \
     fedora-repos \
     dnf5 \
     dnf5-plugins
 
-# Give the new image root DNS access while DNF enables COPR.
+# Copy the host DNS settings to enable COPR in the image root.
 install -m 0644 /etc/resolv.conf "$root/etc/resolv.conf"
 chroot "$root" dnf5 -y copr enable vorona/pixel6a-copr fedora-45-aarch64
 rm -- "$root/etc/resolv.conf"
 
 copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
-"${dnf[@]}" "--repo=fedora,updates,$copr_repo" --best install \
+"${dnf[@]}" --repo="$copr_repo" --best install \
     systemd \
     systemd-udev \
     dracut \
@@ -88,7 +91,7 @@ copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
     wpa_supplicant \
     bluez \
     kernel-pixel6a
-"${dnf[@]}" --repo=fedora,updates install \
+"${dnf[@]}" install \
     @phosh-desktop \
     xorg-x11-server-Xwayland \
     grim \
@@ -120,9 +123,6 @@ initramfs=$work/initramfs.img
 boot_image=$pair/boot.img
 mkdir "$work/dracut-conf"
 export DRACUT_INSTALL=/usr/lib/dracut/dracut-install
-if [[ $(uname -m) != aarch64 ]]; then
-    export DRACUT_LDCONFIG=true
-fi
 dracut --sysroot "$root" --tmpdir "$work" --conf "$repo/config/dracut.conf" \
     --confdir "$work/dracut-conf" --logfile "$work/dracut.log" "$initramfs" "$kernel_release"
 
@@ -145,6 +145,5 @@ mkfs.ext4 -F -b 4096 -L fedora-root -U "$uuid" -d "$root" "$userdata_image"
 
 chown --reference="$repo" "$pair" "$pair/"*
 published=$out/images.${work##*.}
-mv -nT -- "$pair" "$published"
-[[ ! -d $pair ]] || die 'The image output directory already exists.'
+mv --update=none-fail -T -- "$pair" "$published"
 printf 'Built %s/boot.img and %s/userdata.img.\n' "$published" "$published"
