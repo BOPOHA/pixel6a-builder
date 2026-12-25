@@ -116,7 +116,7 @@ The transaction also enables `fedora-cisco-openh264` for the full OpenH264 codec
 The boot image uses the kernel from the COPR package.
 
 The image installs `pixel6a-boot-support >= 1-6` and
-`pixel6a-runtime >= 1-6` with their signed driver dependencies.
+`pixel6a-runtime >= 1-9` with their signed driver dependencies.
 The runtime supplies protected battery, CPU, audio, radio, display, and
 GPU startup. It also supplies NFC, camera GPIO, media keys, and display
 wake helpers. Its source-built helper modules require the exact kernel ABI.
@@ -132,7 +132,8 @@ The cloud build needs no local firmware files. At first boot,
 `pixel6a-firmware.service` reads the retained stock vendor image through
 `PARTLABEL=super`. It installs the required files under `/usr/lib/firmware/`.
 The ES21 Wi-Fi name and two Bluetooth names are symlinks.
-The service runs before udev coldplug. Hardware startup requires this service.
+The service runs before udev coldplug in the root filesystem. Hardware
+startup requires this service.
 The RPM blocks automatic loading of firmware-dependent modules.
 The initramfs omits those modules. Runtime services load them explicitly.
 
@@ -142,10 +143,23 @@ super without mounting or changing it. Factory calibration stays on the
 phone. Audio reads `persist` with `ro,noload`. AOC loads once per boot.
 Speakers remain muted after normal startup.
 
-Runtime release 1-6 adds stock firmware extraction.
-[COPR build 11593641](https://copr.fedorainfracloud.org/coprs/build/11593641/)
+Runtime release 1-7 handles a kernel without Android bootconfig.
+It uses the supplied Android slot when available. Otherwise, it selects
+checked retained `vendor_a`, then tries `vendor_b`.
+Extraction from `vendor_a` passed on the phone.
+[COPR build 11593934](https://copr.fedorainfracloud.org/coprs/build/11593934/)
 passed. The signed RPM is available for Fedora 45 aarch64.
-Device tests are pending.
+During a boot test, extraction finished before static module loading and
+udev coldplug. All runtime services passed.
+
+Runtime release 1-9 adds `pixel6a-boot-success.service`. After the desktop
+and protected hardware start, it confirms the active installed boot slot.
+It checks the userdata root, the desktop session, and the installed boot
+kernel. It changes only the success bit in the checked Pixel `devinfo`
+record. It verifies the full record and restores the read-only state.
+All three image writes and a normal reboot passed on 25 December 2026.
+First-boot relabeling finished. Slot `a` stayed confirmed after reboot.
+See [COPR build 11594283](https://copr.fedorainfracloud.org/coprs/build/11594283/).
 The retained stock vendor image must contain all nine required files.
 The current extractor supports an ext vendor filesystem and validated
 linear AOSP partition metadata. See [runtime packages](docs/runtime-packages.md)
@@ -164,8 +178,10 @@ The dracut command forces a generic initramfs with legacy LZ4 compression.
 It disables host-only settings, early microcode, and stripping.
 These command options override Fedora's dracut defaults.
 The user has UID 1000 and belongs to the `audio`, `video`, `render`, and `input` groups.
+The image installs `cracklib-dicts` for password dictionary checks.
 Settings launchers come from `/etc/skel`. `useradd` gives the user ownership
 of these files. Dconf defaults start Phosh unlocked and disable idle suspend.
+The Phosh power menu has a Suspend button for manual use.
 The image also loads the touchscreen module and supplies Wi-Fi interface names,
 ALSA UCM profiles, WirePlumber settings, and muted audio defaults.
 The UCM speaker path requires the runtime calibration marker.
@@ -174,12 +190,15 @@ The enabled runtime services check protection firmware and calibration before sp
 Systemd uses `/usr/lib/clock-epoch` to set the initial minimum clock value.
 The builder enables SSH and Chrony with the Fedora unit files.
 The Fedora SSH service starts after Fedora mounts the root filesystem.
-At first use, the phone shows a password dialog for `pixel6a`.
-Enter the same password twice. Use at least nine characters.
-Fedora can reject a weak password. Use Settings to change the password later.
-The service retains an existing password and runs the dialog as UID 1000.
-Cancel leaves the account locked. Restart the phone to try again.
-This option keeps automatic login and the current debug lock settings.
+Set the `pixel6a` password from root SSH:
+
+```sh
+ssh root@172.16.42.1
+passwd pixel6a
+```
+
+After you set the password, use `passwd` in the user terminal to change it.
+The desktop uses automatic login and the current debug lock settings.
 `system-config/root/.ssh/authorized_keys` is empty by default.
 Add your SSH public key to this file before the image build to permit root SSH access.
 The boot repository's RAM recovery timer and watchdog tests

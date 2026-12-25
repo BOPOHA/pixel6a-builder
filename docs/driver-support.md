@@ -2,12 +2,16 @@
 
 These results apply to the current Fedora 45 phone with kernel
 `7.3.0-pixel6a.51.fc45.aarch64`. The builder contains the same startup
-settings. A new image still needs a clean install test. Firmware extraction
-from retained super storage has local tests only. Device tests are pending.
+settings. On 25 December 2026, all three new images were flashed to slot
+`a`. The new userdata image booted with signed runtime 1-9.
+Extraction from retained super storage passed before static module loading
+and udev coldplug. All checked runtime services passed after flashing
+and a normal reboot. The earlier physical tests confirmed Phosh, battery
+reporting, Settings, and Wi-Fi networks. The new visual check is pending.
 
 | Function | Current result | Remaining test or limit |
 | --- | --- | --- |
-| Boot and storage | Fedora mounts userdata. USB SSH works. The user confirms reboot. | Test the new 3 GiB image and first-boot growth. |
+| Boot and storage | The new 3 GiB image mounts userdata and grows to 109 GiB. USB SSH works. | All three image writes passed. First-boot relabeling and a normal reboot passed. Slot `a` stays confirmed. |
 | Display and touch | Native DSI and Phosh run. The user confirms screen output. | The user confirms screen-off wake during background video playback. Repeat cold boot tests. |
 | Brightness | Logind changes 600 to 300 and restores 600. The user confirms the slider changes screen light. | Repeat after a clean install. |
 | GPU | Mali-G78 Panfrost passes three shader and pixel checks. | Dynamic clocks and system suspend remain open. |
@@ -21,11 +25,28 @@ from retained super storage has local tests only. Device tests are pending.
 | NFC | The controller registers. No card command was sent. | Test tag detection. |
 | Camera GPIO | The GPIO driver registers with all outputs off. | Camera capture is not implemented. |
 | Settings | The user confirms Settings works. | Test the remaining panels. |
-| Password setup | The user sets a password through the first-use dialog. | Repeat on a new image. |
 
 Modem, GNSS, vibration, external USB-C display, and hardware RTC are not
-qualified. System suspend remains open. Keep automatic suspend disabled.
+qualified. The Phosh power menu has a Suspend button for manual use.
+Suspend and resume tests remain open. Keep automatic suspend disabled.
 Enforcing SELinux remains open. The image uses permissive mode.
+
+The new-image reboot test entered Fastboot. Slot `a` was not marked
+successful and had one retry left. `fastboot set_active a` reset the retry
+count. `fastboot reboot` then started Fedora and all runtime services passed.
+The exact cause of that Fastboot entry is not confirmed. Runtime release
+1-9 adds checked boot slot confirmation. The unit waits for battery setup
+to finish. Requiring the charge timer canceled the first service job when
+battery setup stopped that timer. The corrected service started after
+reboot. Slot `a` stayed confirmed. No system or user units failed.
+The new 3 GiB image contains signed runtime 1-9. All three flash writes
+passed. First-boot relabeling finished. The service confirmed slot `a`
+automatically. All checked runtime services passed. No system or user
+units failed. A normal reboot after flashing passed. Slot `a` stayed confirmed.
+Firmware extraction was skipped through the completion stamp. All checked
+runtime services passed again. The devinfo partition stayed read-only.
+`systemctl reboot --reboot-argument=bootloader` restarted Fedora during
+the test. Use Power and Volume Down to enter bootloader Fastboot mode.
 
 For physical tests, check what you see or hear on the phone. A compositor
 capture does not prove panel output. A decoder node does not prove video

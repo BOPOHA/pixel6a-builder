@@ -13,7 +13,7 @@ prepare_root "$@"
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
     "${KERNEL_PACKAGE:-kernel-pixel6a}" \
     'pixel6a-boot-support >= 1-6' \
-    'pixel6a-runtime >= 1-6' \
+    'pixel6a-runtime >= 1-9' \
     pixel6a-mfc \
     pixel6a-gstreamer-v4l2 \
     selinux-policy-targeted \
@@ -23,6 +23,7 @@ prepare_root "$@"
     acl \
     alsa-utils \
     chrony \
+    cracklib-dicts \
     dbus-daemon \
     desktop-file-utils \
     dtc \
@@ -42,10 +43,9 @@ prepare_root "$@"
     gnome-bluetooth \
     pipewire \
     systemd-pam \
-    v4l-utils \
-    zenity
+    v4l-utils
 cp -a --no-preserve=ownership "$repo/system-config/." "$root/"
-chmod 0755 "$root/usr/libexec/pixel6a/first-password.sh" "$root/usr/libexec/pixel6a/showtime-launch.sh"
+chmod 0755 "$root/usr/libexec/pixel6a/showtime-launch.sh"
 chmod 0700 "$root/root" "$root/root/.ssh"
 chmod 0600 "$root/root/.ssh/authorized_keys"
 chroot "$root" useradd --uid 1000 --groups audio,video,render,input --create-home pixel6a
@@ -60,13 +60,13 @@ systemctl --root="$root" disable pixel6a-nfc-setup51.service
 systemctl --root="$root" disable phrog.service
 systemctl --root="$root" --force enable \
     greetd.service NetworkManager.service sshd.service chronyd.service pixel6a-usb.service \
-    pixel6a-firmware.service \
+    pixel6a-firmware.service pixel6a-boot-success.service \
     pixel6a-battery-setup.service pixel6a-charge-policy.timer pixel6a-wifi-setup.service \
     pixel6a-cpu-guard.service pixel6a-audio-setup.service pixel6a-audio-ready.service \
     pixel6a-audio-state.service pixel6a-bluetooth-setup.service pixel6a-display-setup.service \
     pixel6a-gpu-setup.service pixel6a-gpu-monitor.service pixel6a-camera-gpio-setup.service \
     pixel6a-nfc-setup.service pixel6a-media-keys.service pixel6a-display-wake.service \
-    pixel6a-mfc.service pixel6a-first-password.service
+    pixel6a-mfc.service
 printf 'PARTLABEL=userdata / ext4 defaults,x-systemd.growfs 0 1\n' > "$root/etc/fstab"
 chmod 0644 "$root/etc/fstab"
 

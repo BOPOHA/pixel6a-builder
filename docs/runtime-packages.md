@@ -7,7 +7,7 @@ The image build does not use the private Python exporter or old modules.
 | Package | Function |
 | --- | --- |
 | `pixel6a-boot-support >= 1-6` | Initramfs USB networking, SSH diagnostics, and userdata root checks. |
-| `pixel6a-runtime >= 1-6` | Battery, charge control, CPU protection, audio, radios, native display, GPU, camera GPIO, media keys, and display wake. |
+| `pixel6a-runtime >= 1-9` | Protected hardware startup, desktop helpers, and boot slot confirmation. |
 | `pixel6a-runtime-modules >= 1-2` | Seven source-built helper modules, checked Device Tree sources, and the GPU shader check. |
 | `pixel6a-mfc` | GS101 H.264 decoder and startup service. |
 | `pixel6a-gstreamer-v4l2` | GStreamer 1.28.10 seek fix for Video Player. |
@@ -42,8 +42,11 @@ with a different GStreamer version.
 The cloud image build needs no firmware files. Release 1-6 adds a root
 filesystem service to extract them on the phone. It uses the checked
 `read-stock-vendor.py` reader for the retained vendor image in
-`PARTLABEL=super`. The reader opens super read-only and uses the current
-boot slot. It verifies geometry, headers, tables, and extent bounds.
+`PARTLABEL=super`. The reader opens super read-only and uses the supplied
+Android boot slot. Release 1-7 handles a kernel without Android bootconfig.
+If no slot is supplied, it selects checked retained `vendor_a`, then tries
+`vendor_b`. An invalid supplied slot fails. It verifies geometry, headers,
+tables, and extent bounds.
 It supports primary and backup metadata. If the super symlink is absent,
 `blkid` reads GPT directly. The service does not wait for udev discovery.
 
@@ -83,9 +86,13 @@ removed. A failed extraction leaves no stamp and retries on the next boot.
 
 The local tests use synthetic AOSP metadata and synthetic firmware files.
 They check both slots, backup metadata, checksums, extent bounds, missing
-files, MFC size, alias symlinks, and repeated startup. Live super inspection
-and first-boot ordering tests are pending. The stock vendor image must
-supply all nine files. Unsupported snapshot layouts and non-ext vendor
+files, MFC size, alias symlinks, repeated startup, and absent bootconfig.
+Live super inspection and extraction from `vendor_a` passed.
+On 25 December 2026, a boot with the completion stamp removed passed.
+Extraction finished at 5.98 seconds. Static module loading and udev
+coldplug started after it finished. All runtime services passed.
+The stock vendor image must supply all nine files.
+Unsupported snapshot layouts and non-ext vendor
 filesystems fail extraction.
 
 Audio reads factory calibration from `persist` with `ro,noload`. It
@@ -94,16 +101,44 @@ output. AOC loads once per boot. Charge control keeps charging inhibited
 when battery data are missing or invalid. CPU protection uses checked
 thermal readings and frequency limits.
 
-First-use password setup belongs to the builder. It keeps the fixed
-`pixel6a` account. The dialog runs as UID 1000. A fixed system service
-sets only that account's first password. It retains an existing password.
-Passwords pass through memory and a pipe. They are not written to logs
-or temporary files. The root-owned completion file prevents another
-prompt. Cancel keeps the account locked and permits a retry on reboot.
-Automatic login and debug lock settings stay as before.
+The image creates the `pixel6a` account with UID 1000. Set its password
+with `passwd pixel6a` from a root terminal. Use `passwd` in the user
+terminal to change it later. The image supplies `cracklib-dicts` for
+Fedora's password checks. The desktop uses automatic login.
 
-Signed runtime release 1-6 comes from [COPR build 11593641](https://copr.fedorainfracloud.org/coprs/build/11593641/).
-The RPM is available in the Fedora 45 aarch64 repository.
+Release 1-9 supplies `pixel6a-boot-success.service`. It runs after the
+desktop and protected audio are ready. The helper requires the userdata
+root, USB SSH, CPU protection, charge policy, and the Phosh user session.
+It compares the active installed boot kernel with the running kernel
+package. The unit waits for battery setup to finish. It does not require
+the charge timer because battery setup stops that timer for a short time.
+The helper still checks that the timer is active. A read-only status
+check is available:
+
+```sh
+/usr/libexec/pixel6a/mark-boot-success.py check
+```
+
+The helper uses Google's checked Pixel DEVI layout. It accepts an
+8192-byte partition with major version 3 and minor version 3 or later.
+It requires one active, bootable slot. It sets only that slot's success
+bit and verifies the full partition after `fsync`. If the partition was
+read-only, it restores that state after the update or a failed write.
+An already confirmed slot causes no write. Nine synthetic tests cover
+both slots, invalid records, readback, and read-only state restoration.
+On 25 December 2026, all three images were flashed to slot `a`.
+The image contained signed runtime 1-9. First-boot extraction finished
+at 5.97 seconds, before root filesystem module loading at 5.98 seconds.
+Relabeling finished and the phone restarted. The service then confirmed
+slot `a` automatically. The partition stayed read-only after confirmation.
+All checked runtime services passed. No system or user units failed.
+A normal reboot after flashing also passed. Slot `a` stayed confirmed.
+The completion stamp skipped firmware extraction. All checked runtime
+services passed again.
+
+Runtime release 1-9 comes from [COPR build 11594283](https://copr.fedorainfracloud.org/coprs/build/11594283/).
+The release 1-9 RPM signature and payload digest passed local checks.
+Release 1-9 installed-file checks passed on the phone.
 MFC and GStreamer come from builds 11591463 and 11591464.
 
 See [driver checks](driver-support.md) for device results and open tests.
