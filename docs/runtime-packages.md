@@ -102,7 +102,8 @@ or temporary files. The root-owned completion file prevents another
 prompt. Cancel keeps the account locked and permits a retry on reboot.
 Automatic login and debug lock settings stay as before.
 
-Release 1-6 is not built. The last signed runtime release 1-5 comes from [COPR build 11591514](https://copr.fedorainfracloud.org/coprs/build/11591514/).
+Signed runtime release 1-6 comes from [COPR build 11593641](https://copr.fedorainfracloud.org/coprs/build/11593641/).
+The RPM is available in the Fedora 45 aarch64 repository.
 MFC and GStreamer come from builds 11591463 and 11591464.
 
 See [driver checks](driver-support.md) for device results and open tests.

@@ -142,8 +142,10 @@ super without mounting or changing it. Factory calibration stays on the
 phone. Audio reads `persist` with `ro,noload`. AOC loads once per boot.
 Speakers remain muted after normal startup.
 
-Runtime release 1-6 adds stock firmware extraction. Its COPR build and
-device tests are pending.
+Runtime release 1-6 adds stock firmware extraction.
+[COPR build 11593641](https://copr.fedorainfracloud.org/coprs/build/11593641/)
+passed. The signed RPM is available for Fedora 45 aarch64.
+Device tests are pending.
 The retained stock vendor image must contain all nine required files.
 The current extractor supports an ext vendor filesystem and validated
 linear AOSP partition metadata. See [runtime packages](docs/runtime-packages.md)
