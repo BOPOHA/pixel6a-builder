@@ -12,7 +12,7 @@ it or use `make -B vendor` to rebuild it. `make vendor-boot` remains an
 alias for `make vendor`.
 
 Work files use the fixed `build/vendor/` path. `make clean` removes
-these files and the image. It keeps old images under `out/`.
+these files, the image, and old outputs under `out/`.
 
 Install `cpio`, `lz4`, and `dtc` on Fedora. The `dtc` package supplies
 `fdtget`. Install AOSP `mkbootimg`, `unpack_bootimg`, and `avbtool`.

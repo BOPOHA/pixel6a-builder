@@ -65,7 +65,7 @@ To remove the three images and their build files:
 make clean
 ```
 
-Cleanup keeps previous images under `out/`. The root `build.sh` is a
+Cleanup also removes previous images under `out/`. The root `build.sh` is a
 compatibility entry for `make build`. The Makefile owns build selection.
 
 Both RPM builders use `scripts/root.sh` for the namespace, fresh mounts,
@@ -204,7 +204,7 @@ The builder does not read a private runtime archive or copy native binary helper
 Each builder unmounts its root before publishing an image. On failure,
 the build root stays under `build/` for inspection. If unmount fails, run
 the printed namespace command from the host shell. `make clean` removes
-build files only after both build roots are unmounted.
+build files only after current and old build roots are unmounted.
 
 The root image outputs are:
 
