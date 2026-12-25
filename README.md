@@ -292,36 +292,30 @@ make vendor
 The output is `vendor_boot.img` at the repository root. This build runs without root
 access and does not build the kernel or userdata image.
 
-To flash the image pair, use an unlocked Pixel 6a in bootloader Fastboot mode.
-Power off the phone. Hold Volume Down and Power, then connect USB.
-The current slot must already contain a compatible Fedora `vendor_boot.img`.
-
-Check the device before flashing:
+To flash all three images, use an unlocked Pixel 6a in bootloader Fastboot
+mode. Power off the phone. Hold Volume Down and Power, then connect USB.
 
 ```sh
-fastboot devices
-fastboot getvar product
-fastboot getvar unlocked
-fastboot getvar is-userspace
-fastboot getvar current-slot
+make flash
 ```
 
-The expected values are `bluejay`, `yes`, `no`, and slot `a` or `b`.
-Flashing `userdata.img` deletes the existing data in `userdata`.
-Use both images from the same build directory.
-From the repository root, replace `EXAMPLE` with your build directory name:
-The example uses slot `a`. If `current-slot` is `b`, use `boot_b` in place of `boot_a`.
+Make builds missing images and skips existing image files. The script checks
+all three local images before writing. It requires one connected Bluejay
+device, an unlocked bootloader, and bootloader Fastboot mode. To select a
+device when more than one is connected:
 
 ```sh
-cd /path/to/pixel6a-builder
-fastboot -S 128M flash userdata userdata.img &&
-fastboot flash boot_a boot.img &&
-fastboot reboot
+make flash FASTBOOT_SERIAL=YOUR_DEVICE_SERIAL
 ```
 
-Use 128 MiB transfer chunks. This size passed the device flash test.
+The script writes `userdata`, `vendor_boot_a`, and `boot_a`. Userdata is
+shared between slots. Flashing it replaces the existing userdata contents.
+After all writes succeed, the script selects slot `a` and reboots the phone.
+If a write fails, it stops before slot selection and reboot.
+
+Userdata uses 128 MiB transfer chunks. This size passed the device flash test.
 The bootloader rejected a 256 MiB chunk with `unsupported image size`.
 The initial `Invalid sparse file format at header magic` message is expected
 for the raw ext4 image. Fastboot then sends sparse chunks.
-If a transfer fails, keep the phone in Fastboot mode and repeat the command block.
+If a transfer fails, keep the phone in Fastboot mode and run `make flash` again.
 Wait for SELinux relabeling and the automatic restart on first boot.
