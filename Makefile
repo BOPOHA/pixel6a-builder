@@ -3,7 +3,6 @@
 
 USERDATA_IMAGE ?=
 BOOT_IMAGE ?=
-STOCK_VENDOR_BOOT ?=
 VENDOR_OUT ?= out/vendor
 
 build:
@@ -16,4 +15,4 @@ check-boot:
 	bash check-boot.sh "$(BOOT_IMAGE)"
 
 vendor-boot:
-	bash build-vendor-boot.sh "$(STOCK_VENDOR_BOOT)" "$(VENDOR_OUT)"
+	bash vendor-boot/build.sh "$(VENDOR_OUT)"

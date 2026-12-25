@@ -232,16 +232,17 @@ Return to Fastboot mode to start another image.
 The `vendor_boot` partition contains device DTBs, vendor boot parameters,
 and a vendor ramdisk. A stock device can need a matching `vendor_boot.img`
 to start the Fedora kernel.
-`build-vendor-boot.sh` is a placeholder for this separate image builder.
-The planned builder will keep the DTBs from a verified stock Bluejay image,
-use an empty vendor ramdisk, and check the completed image.
-Keep the stock input outside this repository.
+The separate [vendor boot builder](vendor-boot/README.md) uses the included
+stock GS101 base DTBs and an empty vendor ramdisk. It checks the completed
+image before publication. The DTBs include their expanded DTS sources and
+GPL-2.0-only license text. The builder needs no stock image input.
 
 ```sh
-make vendor-boot STOCK_VENDOR_BOOT=/path/to/stock/vendor_boot.img VENDOR_OUT=out/vendor
+make vendor-boot
 ```
 
-This target currently exits with status 2 and creates no output files.
+The output is `out/vendor/vendor_boot.img`. This build runs without root
+access and does not build the kernel or userdata image.
 
 To flash the image pair, use an unlocked Pixel 6a in bootloader Fastboot mode.
 Power off the phone. Hold Volume Down and Power, then connect USB.
