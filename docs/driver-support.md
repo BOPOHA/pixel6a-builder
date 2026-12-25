@@ -2,7 +2,8 @@
 
 These results apply to the current Fedora 45 phone with kernel
 `7.3.0-pixel6a.51.fc45.aarch64`. The builder contains the same startup
-settings. A new image still needs a clean install test.
+settings. A new image still needs a clean install test. Firmware extraction
+from retained super storage has local tests only. Device tests are pending.
 
 | Function | Current result | Remaining test or limit |
 | --- | --- | --- |

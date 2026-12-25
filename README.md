@@ -60,7 +60,7 @@ The transaction also enables `fedora-cisco-openh264` for the full OpenH264 codec
 The boot image uses the kernel from the COPR package.
 
 The image installs `pixel6a-boot-support >= 1-6` and
-`pixel6a-runtime >= 1-5` with their signed driver dependencies.
+`pixel6a-runtime >= 1-6` with their signed driver dependencies.
 The runtime supplies protected battery, CPU, audio, radio, display, and
 GPU startup. It also supplies NFC, camera GPIO, media keys, and display
 wake helpers. Its source-built helper modules require the exact kernel ABI.
@@ -72,12 +72,26 @@ GPU check passes. Otherwise, it selects Pixman. Settings uses the Cairo
 GTK renderer. The user confirmed native screen output and brightness.
 See [driver checks](docs/driver-support.md) for results and open tests.
 
-Stock firmware stays in the ignored `firmware/` directory. The builder
-copies it into userdata. Supply matching stock files with the Linux file
-names listed in [runtime packages](docs/runtime-packages.md). Firmware,
-credentials, and factory calibration records stay out of public Git.
-Audio reads the phone's factory calibration from `persist` read-only.
-AOC loads once per boot. Speakers remain muted after normal startup.
+The cloud build needs no local firmware files. At first boot,
+`pixel6a-firmware.service` reads the retained stock vendor image through
+`PARTLABEL=super`. It installs the required files under `/usr/lib/firmware/`.
+The ES21 Wi-Fi name and two Bluetooth names are symlinks.
+The service runs before udev coldplug. Hardware startup requires this service.
+The RPM blocks automatic loading of firmware-dependent modules.
+The initramfs omits those modules. Runtime services load them explicitly.
+
+The completion stamp skips extraction on later boots. The temporary vendor
+image stays under `/run` and is removed after extraction. The service reads
+super without mounting or changing it. Factory calibration stays on the
+phone. Audio reads `persist` with `ro,noload`. AOC loads once per boot.
+Speakers remain muted after normal startup.
+
+Runtime release 1-6 adds stock firmware extraction. Its COPR build and
+device tests are pending.
+The retained stock vendor image must contain all nine required files.
+The current extractor supports an ext vendor filesystem and validated
+linear AOSP partition metadata. See [runtime packages](docs/runtime-packages.md)
+for paths and test details. Git and COPR contain extraction code only.
 
 The build host or CI runner must permit temporary mounts in the Fedora
 root directory. A build without host root access also needs user namespaces.

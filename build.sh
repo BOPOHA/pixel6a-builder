@@ -134,9 +134,8 @@ rm -- "$root/etc/resolv.conf"
 copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
 # The driver dependencies select the matching Pixel 6a kernel.
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
-    e2fsprogs \
     'pixel6a-boot-support >= 1-6' \
-    'pixel6a-runtime >= 1-5' \
+    'pixel6a-runtime >= 1-6' \
     pixel6a-mfc \
     pixel6a-gstreamer-v4l2 \
     selinux-policy-targeted \
@@ -168,10 +167,6 @@ copr_repo=copr:copr.fedorainfracloud.org:vorona:pixel6a-copr
     v4l-utils \
     zenity
 cp -a --no-preserve=ownership "$repo/system-config/." "$root/"
-# Stock firmware stays local and is not part of public Git.
-if [[ -d $repo/firmware ]]; then
-    cp -r -- "$repo/firmware/." "$root/usr/lib/firmware/"
-fi
 chmod 0755 "$root/usr/libexec/pixel6a/first-password.sh" "$root/usr/libexec/pixel6a/showtime-launch.sh"
 chmod 0700 "$root/root" "$root/root/.ssh"
 chmod 0600 "$root/root/.ssh/authorized_keys"
@@ -187,6 +182,7 @@ systemctl --root="$root" disable pixel6a-nfc-setup51.service
 systemctl --root="$root" disable phrog.service
 systemctl --root="$root" --force enable \
     greetd.service NetworkManager.service sshd.service chronyd.service pixel6a-usb.service \
+    pixel6a-firmware.service \
     pixel6a-battery-setup.service pixel6a-charge-policy.timer pixel6a-wifi-setup.service \
     pixel6a-cpu-guard.service pixel6a-audio-setup.service pixel6a-audio-ready.service \
     pixel6a-audio-state.service pixel6a-bluetooth-setup.service pixel6a-display-setup.service \
