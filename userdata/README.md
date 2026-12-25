@@ -1,0 +1,32 @@
+# Pixel 6a userdata image
+
+Build userdata only:
+
+```sh
+make userdata
+```
+
+The output is `userdata.img` at the repository root. `make userdata.img`
+selects that same file target. Make skips an existing image. Remove the
+image or use `make -B userdata` to rebuild it.
+
+The builder uses `scripts/root.sh` to create a Fedora 45 aarch64 root from
+signed RPM packages. It copies `system-config/` into that root. Its fixed
+work path is `build/userdata/`. It does not create boot or vendor images.
+`make` and `make build` select all three image targets.
+
+`KERNEL_PACKAGE` selects the kernel package for both userdata and boot.
+Its default is `kernel-pixel6a`. Use a release supported by the runtime
+module packages. The boot kernel and userdata modules must match.
+
+The ext4 image is 3 GiB. Its root mount uses `PARTLABEL=userdata`.
+Systemd grows the filesystem to the partition size on first boot.
+The runtime RPM supplies stock firmware extraction on the phone.
+The cloud build needs no local firmware files or phone connection.
+
+The host user owns the published image. The builder unmounts the root
+before publication. Work files remain for inspection. `make clean`
+removes them only after unmount succeeds. If unmount fails, run the
+printed namespace command from the host shell.
+
+Keep local SSH keys in `system-config/root/.ssh/authorized_keys` out of Git.

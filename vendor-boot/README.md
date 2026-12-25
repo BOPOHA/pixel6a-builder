@@ -3,20 +3,16 @@
 Build the image as the host user:
 
 ```sh
-make vendor-boot
+make vendor
 ```
 
-The output is `out/vendor/vendor_boot.img`. To use another directory:
+The output is `vendor_boot.img` at the repository root. The direct file
+target is `make vendor_boot.img`. Make skips an existing image. Remove
+it or use `make -B vendor` to rebuild it. `make vendor-boot` remains an
+alias for `make vendor`.
 
-```sh
-make vendor-boot VENDOR_OUT=out/vendor-test
-```
-
-The script also works from any directory:
-
-```sh
-bash /path/to/pixel6a-builder/vendor-boot/build.sh /path/to/output
-```
+Work files use the fixed `build/vendor/` path. `make clean` removes
+these files and the image. It keeps old images under `out/`.
 
 Install `cpio`, `lz4`, and `dtc` on Fedora. The `dtc` package supplies
 `fdtget`. Install AOSP `mkbootimg`, `unpack_bootimg`, and `avbtool`.
@@ -32,8 +28,7 @@ ramdisk, tags, and DTB fields. The vendor command line is
 The AVB SHA256 footer uses algorithm `NONE` for the 64 MiB partition.
 Use an unlocked Bluejay device. The script checks the input hashes,
 DTB identifiers, output header, AVB hash, DTB data, and vendor ramdisk.
-It publishes the image only after these checks. It refuses to replace
-an existing output image. It does not flash the phone.
+It publishes the image only after these checks. It does not flash the phone.
 
 ## DTB source and license
 

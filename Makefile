@@ -1,18 +1,30 @@
 # SPDX-License-Identifier: MIT
-.PHONY: build boot check-boot vendor-boot
+.DEFAULT_GOAL := build
+.DELETE_ON_ERROR:
+.NOTPARALLEL:
+.PHONY: build userdata boot vendor vendor-boot check-boot clean
 
-USERDATA_IMAGE ?=
-BOOT_IMAGE ?=
-VENDOR_OUT ?= out/vendor
+KERNEL_PACKAGE ?= kernel-pixel6a
+BOOT_IMAGE ?= boot.img
+export KERNEL_PACKAGE BOOT_ARGS
 
-build:
-	bash build.sh
+build: userdata.img boot.img vendor_boot.img
+userdata: userdata.img
+boot: boot.img
+vendor: vendor_boot.img
+vendor-boot: vendor
 
-boot:
-	bash build-boot.sh "$(USERDATA_IMAGE)"
+userdata.img:
+	bash userdata/build.sh
+
+boot.img:
+	bash boot/build.sh
+
+vendor_boot.img:
+	bash vendor-boot/build.sh
 
 check-boot:
-	bash check-boot.sh "$(BOOT_IMAGE)"
+	bash boot/check.sh "$(BOOT_IMAGE)"
 
-vendor-boot:
-	bash vendor-boot/build.sh "$(VENDOR_OUT)"
+clean:
+	bash scripts/clean.sh

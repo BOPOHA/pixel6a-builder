@@ -6,7 +6,7 @@ umask 077
 die() { printf '%s\n' "$*" >&2; exit 1; }
 
 if [[ ( $# != 1 && $# != 3 ) || ! -s $1 ]]; then
-    printf 'Usage: bash check-boot.sh BOOT_IMAGE [KERNEL_IMAGE INITRAMFS_IMAGE]\n' >&2
+    printf 'Usage: bash boot/check.sh BOOT_IMAGE [KERNEL_IMAGE INITRAMFS_IMAGE]\n' >&2
     exit 2
 fi
 for tool in avbtool unpack_bootimg lz4 od stat grep cmp; do
@@ -14,8 +14,10 @@ for tool in avbtool unpack_bootimg lz4 od stat grep cmp; do
 done
 boot=$(realpath -- "$1")
 [[ $(stat -c %s -- "$boot") == 67108864 ]] || die 'The boot image must be 64 MiB.'
-work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
+repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+work=$repo/build/check-boot
+install -d -m 0700 "$work"
+rm -rf -- "$work/unpacked"
 
 avbtool verify_image --image "$boot"
 avbtool info_image --image "$boot" > "$work/avb-info.txt"

@@ -9,6 +9,7 @@ dnf5 --repo=fedora,updates install \
     binutils \
     cpio \
     dracut \
+    dtc \
     e2fsprogs \
     kmod \
     lz4 \
@@ -29,6 +30,61 @@ The build does not need `sudo` or container storage.
 ```sh
 make build
 ```
+
+The image builders use separate folders:
+
+| Folder | Function |
+| --- | --- |
+| [userdata](userdata/README.md) | Prepare the Fedora root and create `userdata.img`. |
+| [boot](boot/README.md) | Build and check `boot.img`. Keep the boot parameters and dracut configuration. |
+| [vendor-boot](vendor-boot/README.md) | Build `vendor_boot.img` from the included stock base DTBs. |
+
+`make` and `make build` build `userdata.img`, `boot.img`, and
+`vendor_boot.img` at the repository root. Each image is a real Make file
+target. An existing image is skipped, even after source files change.
+The builders use fixed work paths under `build/`. They do not create
+random image output directories. Dracut manages its own scratch files
+inside the fixed boot work path.
+
+```sh
+make userdata
+make boot
+make vendor
+make boot.img
+```
+
+To rebuild an existing image, remove it or force its target:
+
+```sh
+make -B boot
+```
+
+To remove the three images and their build files:
+
+```sh
+make clean
+```
+
+Cleanup keeps previous images under `out/`. The root `build.sh` is a
+compatibility entry for `make build`. The Makefile owns build selection.
+
+Both RPM builders use `scripts/root.sh` for the namespace, fresh mounts,
+Fedora signing keys, and COPR setup. Boot installs a small Fedora root
+with `pixel6a-boot-support` and the COPR kernel. Userdata installs the
+same kernel package with the runtime and desktop. Boot does not need
+userdata as an input.
+
+`KERNEL_PACKAGE` selects the kernel package for both builders. Its default
+is `kernel-pixel6a`. To use a fixed COPR release, set a full package name:
+
+```sh
+make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-51.fc45.aarch64
+```
+
+Use a kernel release supported by the runtime driver packages. A new boot
+kernel must match the modules in the flashed userdata image. Changing a
+Make variable does not rebuild an existing image. Remove that image or
+use `make -B` when you change the kernel package.
 
 The boot parameters and `fstab` use `PARTLABEL=userdata`.
 This is the name of the existing GPT partition on the phone.
@@ -99,7 +155,7 @@ On x86_64, enable QEMU binfmt for aarch64.
 
 The builder copies the files in `system-config/` into the Fedora image.
 Build commands use the built-in `C` locale because the new image root can lack locale files.
-The files in `config/` set the initramfs and boot parameters.
+The files in `boot/` set the initramfs and boot parameters.
 Normal restarts use `reboot=w`. The boot repository keeps `reboot=c`
 in a separate cold-reset test image.
 The dracut command forces a generic initramfs with legacy LZ4 compression.
@@ -129,7 +185,7 @@ are not included in this builder.
 USB networking starts in the initramfs and continues after boot.
 NetworkManager keeps the phone address at `172.16.42.1/24` without a default route.
 Set the host USB interface to `172.16.42.2/24` without a gateway.
-Set `rd.pixel6a.usb=rndis` or `rd.pixel6a.usb=off` in `config/boot.cmdline`
+Set `rd.pixel6a.usb=rndis` or `rd.pixel6a.usb=off` in `boot/boot.cmdline`
 to change the default ECM mode.
 The RPM checks for one UFS partition with `PARTLABEL=userdata`, ext4,
 and the Fedora marker.
@@ -137,7 +193,7 @@ It does not use the filesystem label for root verification.
 The package README contains the USB setup and root check instructions.
 The builder disables `phrog.service` and selects `greetd.service` as the display manager.
 The image requests SELinux relabeling on first boot.
-`config/boot.cmdline` sets `enforcing=0`.
+`boot/boot.cmdline` sets `enforcing=0`.
 `system-config/etc/selinux/config` sets `SELINUX=permissive`.
 These settings let the relabel service start before enforcement.
 Wait for relabeling and the automatic restart. No manual label command is needed.
@@ -145,63 +201,55 @@ Wait for relabeling and the automatic restart. No manual label command is needed
 See [runtime packages](docs/runtime-packages.md) for package ownership.
 The builder does not read a private runtime archive or copy native binary helpers.
 
-Cleanup removes the temporary build files after recursive unmount succeeds.
-If cleanup fails, run the printed command from the host shell.
-It creates a user namespace with the same ID mappings.
+Each builder unmounts its root before publishing an image. On failure,
+the build root stays under `build/` for inspection. If unmount fails, run
+the printed namespace command from the host shell. `make clean` removes
+build files only after both build roots are unmounted.
 
-Each successful full build writes these files to a new `out/images.*` directory.
+The root image outputs are:
 
-- `boot.img` contains the kernel and initramfs. It uses `root=PARTLABEL=userdata`
-  for the phone's existing `userdata` partition.
-- `userdata.img` is a 3 GiB ext4 filesystem with Fedora 45, Phosh,
-  the Pixel 6a driver RPMs, and the same initramfs. Its `fstab` uses `PARTLABEL=userdata`.
-  On first boot, `x-systemd.growfs` expands it to fill the partition.
-  The build fails if the installed files do not fit in 3 GiB.
+- `boot.img`: COPR kernel and initramfs with `root=PARTLABEL=userdata`.
+- `userdata.img`: 3 GiB ext4 filesystem with Fedora 45, Phosh, and the
+  Pixel 6a runtime and driver RPMs. On first boot, `x-systemd.growfs`
+  expands the filesystem to fill the userdata partition. The build fails
+  if the installed files do not fit in 3 GiB.
+- `vendor_boot.img`: stock base DTBs and an empty vendor ramdisk.
 
 Run the separate boot image checks before device tests:
 
 ```sh
-make check-boot BOOT_IMAGE=out/images.EXAMPLE/boot.img
+make check-boot
 ```
 
 The checks verify the AVB hash, boot header, OS fields, `reboot=w`, `root=PARTLABEL=userdata`,
 and legacy LZ4 data.
 They do not prove that the phone can boot the image.
 To compare the packed data with the build inputs, run
-`bash check-boot.sh BOOT_IMAGE KERNEL_IMAGE INITRAMFS_IMAGE`.
+`bash boot/check.sh BOOT_IMAGE KERNEL_IMAGE INITRAMFS_IMAGE`.
 Older images can contain a Zstd initramfs if the host had no `lz4` command.
 The builder now requires `lz4` to prevent this compression change.
 
-To build only `boot.img` from an existing Fedora userdata image, run:
-
-```sh
-make boot USERDATA_IMAGE=out/images.EXAMPLE/userdata.img
-```
-
-`build-boot.sh` reads `/usr` and `/etc` into a temporary root directory.
-It updates `pixel6a-boot-support` from COPR and builds a new initramfs.
-It uses the kernel from the userdata image and the current files in `config/`.
-The boot parameters use `root=PARTLABEL=userdata`.
-The output is a new `out/images.*/boot.img`. The input userdata image is unchanged.
-This build uses the same rootless ID mappings as the full build.
-It skips the desktop installation and ext4 image creation.
-Flash only the new boot image into the current slot. Keep the existing Fedora userdata
-and a compatible Fedora vendor boot image.
+To build only `boot.img`, run `make boot`. The boot builder downloads
+signed kernel and boot support RPMs from COPR into a small Fedora root.
+It builds a new initramfs with the files in `boot/`. It does not install
+the desktop, extract userdata, or create an ext4 image.
+Flash the resulting `boot.img` with matching userdata modules and a
+compatible vendor boot image.
 
 To enable SSH in the initramfs, put your public key in
-`system-config/root/.ssh/authorized_keys` before either build.
+`system-config/root/.ssh/authorized_keys` before the boot build.
 An empty file disables initramfs SSH.
 The builder creates an Ed25519 host key and adds `rd.debug` to the boot parameters.
 It writes `known_hosts` beside the new boot image.
 SSH accepts root public key authentication only. It stops before the root switch.
 The RPM supplies the server, its helpers, and diagnostic commands.
-The boot-only build uses the current key file from this repository.
-It does not change the keys or packages in the existing userdata image.
+The boot builder uses the current key file from this repository.
+The private SSH host key stays under `build/boot/` and is reused on rebuild.
 
 After the phone starts USB networking, connect with:
 
 ```sh
-ssh -o UserKnownHostsFile=out/images.EXAMPLE/known_hosts \
+ssh -o UserKnownHostsFile=known_hosts \
     -o StrictHostKeyChecking=yes root@172.16.42.1
 ```
 
@@ -223,7 +271,7 @@ To test USB and SSH without mounting userdata, build an initramfs rescue image:
 
 ```sh
 BOOT_ARGS='rd.systemd.unit=rescue.target rd.systemd.wants=pixel6a-sshd.service rd.break=pre-mount' \
-    make boot USERDATA_IMAGE=out/images.EXAMPLE/userdata.img
+    make -B boot
 ```
 
 This image stays in the initramfs. Use `fastboot boot` for this diagnostic test.
@@ -238,10 +286,10 @@ image before publication. The DTBs include their expanded DTS sources and
 GPL-2.0-only license text. The builder needs no stock image input.
 
 ```sh
-make vendor-boot
+make vendor
 ```
 
-The output is `out/vendor/vendor_boot.img`. This build runs without root
+The output is `vendor_boot.img` at the repository root. This build runs without root
 access and does not build the kernel or userdata image.
 
 To flash the image pair, use an unlocked Pixel 6a in bootloader Fastboot mode.
@@ -265,7 +313,7 @@ From the repository root, replace `EXAMPLE` with your build directory name:
 The example uses slot `a`. If `current-slot` is `b`, use `boot_b` in place of `boot_a`.
 
 ```sh
-cd out/images.EXAMPLE
+cd /path/to/pixel6a-builder
 fastboot -S 128M flash userdata userdata.img &&
 fastboot flash boot_a boot.img &&
 fastboot reboot
