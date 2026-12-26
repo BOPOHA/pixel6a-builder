@@ -11,7 +11,7 @@ that same file target. If the file exists, Make skips the build.
 Remove the image or use `make -B boot` to rebuild it.
 
 The builder uses the same Fedora bootstrap code as userdata. It installs
-`pixel6a-boot-support >= 1-6` and the kernel from signed COPR RPMs into
+`pixel6a-boot-support >= 1.0-1` and the kernel from signed COPR RPMs into
 `build/boot/root`. DNF installs the required systemd, dracut, USB, and
 SSH tools. No desktop or userdata image is needed.
 

@@ -78,7 +78,7 @@ userdata as an input.
 is `kernel-pixel6a`. To use a fixed COPR release, set a full package name:
 
 ```sh
-make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-51.fc45.aarch64
+make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-1.fc45.aarch64
 ```
 
 Use a kernel release supported by the runtime driver packages. A new boot
@@ -115,8 +115,15 @@ and the Fedora desktop packages in one transaction.
 The transaction also enables `fedora-cisco-openh264` for the full OpenH264 codec.
 The boot image uses the kernel from the COPR package.
 
-The image installs `pixel6a-boot-support >= 1-6` and
-`pixel6a-runtime >= 1-9` with their signed driver dependencies.
+The current COPR kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
+Kernel and driver RPMs use version `7.3.0`. Runtime packages use
+`1.0-1.fc45`. Driver names have no kernel generation suffix.
+After this update, run `make -B build`. Build boot and userdata together
+so their kernel modules match. Existing image targets
+do not rebuild when package versions change.
+
+The image installs `pixel6a-boot-support >= 1.0-1` and
+`pixel6a-runtime >= 1.0-1` with their signed driver dependencies.
 The runtime supplies protected battery, CPU, audio, radio, display, and
 GPU startup. It also supplies NFC, camera GPIO, media keys, and display
 wake helpers. Its source-built helper modules require the exact kernel ABI.
@@ -147,8 +154,7 @@ Runtime release 1-7 handles a kernel without Android bootconfig.
 It uses the supplied Android slot when available. Otherwise, it selects
 checked retained `vendor_a`, then tries `vendor_b`.
 Extraction from `vendor_a` passed on the phone.
-[COPR build 11593934](https://copr.fedorainfracloud.org/coprs/build/11593934/)
-passed. The signed RPM is available for Fedora 45 aarch64.
+The earlier signed runtime RPM passed these tests.
 During a boot test, extraction finished before static module loading and
 udev coldplug. All runtime services passed.
 
@@ -159,7 +165,9 @@ kernel. It changes only the success bit in the checked Pixel `devinfo`
 record. It verifies the full record and restores the read-only state.
 All three image writes and a normal reboot passed on 25 December 2026.
 First-boot relabeling finished. Slot `a` stayed confirmed after reboot.
-See [COPR build 11594283](https://copr.fedorainfracloud.org/coprs/build/11594283/).
+The current runtime build is
+[COPR build 11597955](https://copr.fedorainfracloud.org/coprs/build/11597955/).
+The device results above apply to the earlier runtime release.
 The retained stock vendor image must contain all nine required files.
 The current extractor supports an ext vendor filesystem and validated
 linear AOSP partition metadata. See [runtime packages](docs/runtime-packages.md)

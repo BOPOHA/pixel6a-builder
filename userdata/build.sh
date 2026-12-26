@@ -11,9 +11,9 @@ prepare_root "$@"
 
 # The driver dependencies select the matching Pixel 6a kernel.
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
-    "${KERNEL_PACKAGE:-kernel-pixel6a}" \
-    'pixel6a-boot-support >= 1-6' \
-    'pixel6a-runtime >= 1-9' \
+    "${KERNEL_PACKAGE:-kernel-pixel6a >= 7.3.0-1}" \
+    'pixel6a-boot-support >= 1.0-1' \
+    'pixel6a-runtime >= 1.0-1' \
     pixel6a-mfc \
     pixel6a-gstreamer-v4l2 \
     selinux-policy-targeted \
@@ -54,8 +54,6 @@ chroot "$root" dconf update
 install -m 0644 /dev/null "$root/.pixel6a-fedora-root"
 # Use the build time as the minimum system clock value on first boot.
 install -m 0644 /dev/null "$root/usr/lib/clock-epoch"
-# Use the runtime NFC service instead of the old startup service.
-systemctl --root="$root" disable pixel6a-nfc-setup51.service
 # Select greetd as the image display manager.
 systemctl --root="$root" disable phrog.service
 systemctl --root="$root" --force enable \

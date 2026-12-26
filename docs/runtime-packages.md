@@ -1,14 +1,19 @@
 # Pixel 6a runtime packages
 
+Current versions are `7.3.0` for the kernel and external drivers,
+and `1.0-1.fc45` for runtime packages. The exact kernel ABI is
+`7.3.0-pixel6a.fc45.aarch64`. Historical release numbers below record
+earlier phone tests. They do not describe tests of the new RPMs.
+
 The builder owns image settings. COPR owns driver modules and hardware
 startup. DNF installs the runtime packages and their driver dependencies.
 The image build does not use the private Python exporter or old modules.
 
 | Package | Function |
 | --- | --- |
-| `pixel6a-boot-support >= 1-6` | Initramfs USB networking, SSH diagnostics, and userdata root checks. |
-| `pixel6a-runtime >= 1-9` | Protected hardware startup, desktop helpers, and boot slot confirmation. |
-| `pixel6a-runtime-modules >= 1-2` | Seven source-built helper modules, checked Device Tree sources, and the GPU shader check. |
+| `pixel6a-boot-support >= 1.0-1` | Initramfs USB networking, SSH diagnostics, and userdata root checks. |
+| `pixel6a-runtime >= 1.0-1` | Protected hardware startup, desktop helpers, and boot slot confirmation. |
+| `pixel6a-runtime-modules >= 1.0-1` | Seven source-built helper modules, checked Device Tree sources, and the GPU shader check. |
 | `pixel6a-mfc` | GS101 H.264 decoder and startup service. |
 | `pixel6a-gstreamer-v4l2` | GStreamer 1.28.10 seek fix for Video Player. |
 | `pixel6a-phosh-gdk` | Phosh GDK settings for the tested kernel and GTK version. |
@@ -25,8 +30,8 @@ older gain 0 setting reduced the maximum sound level. The stock setting
 comes from [Google Bluejay mixer paths](https://android.googlesource.com/device/google/bluejay/+/refs/heads/main/audio/bluejay/config/mixer_paths.xml).
 
 The runtime requires the existing signed driver RPMs and matching kernel
-ABI. New package names do not include `kernel51`. Existing driver names
-remain until their sources change. COPR builds each package from public
+ABI. Package names use stable device and function names.
+Renamed RPMs replace the previous package names during upgrades. COPR builds each package from public
 source. No source RPM is built on the host.
 
 `greetd` waits for hardware startup. The session runs as `pixel6a`, UID
@@ -136,9 +141,13 @@ A normal reboot after flashing also passed. Slot `a` stayed confirmed.
 The completion stamp skipped firmware extraction. All checked runtime
 services passed again.
 
-Runtime release 1-9 comes from [COPR build 11594283](https://copr.fedorainfracloud.org/coprs/build/11594283/).
+The earlier device tests used runtime release 1-9.
 The release 1-9 RPM signature and payload digest passed local checks.
 Release 1-9 installed-file checks passed on the phone.
-MFC and GStreamer come from builds 11591463 and 11591464.
+Current builds are [runtime 11597955](https://copr.fedorainfracloud.org/coprs/build/11597955/),
+[MFC 11597962](https://copr.fedorainfracloud.org/coprs/build/11597962/), and
+[GStreamer 11597948](https://copr.fedorainfracloud.org/coprs/build/11597948/).
+Old COPR builds are removed after the successful full rebuild.
+The source and earlier release history remain in Git.
 
 See [driver checks](driver-support.md) for device results and open tests.
