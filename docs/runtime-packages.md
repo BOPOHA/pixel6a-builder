@@ -1,7 +1,7 @@
 # Pixel 6a runtime packages
 
 Current versions are `7.3.0` for the kernel and external drivers,
-and `1.0-2.fc45` for boot support and runtime. Runtime modules use
+`1.0-2.fc45` for boot support, and `1.0-3.fc45` for runtime. Runtime modules use
 `1.0-1.fc45`. The exact kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. Historical release numbers below record
 earlier phone tests. They do not describe tests of the new RPMs.
@@ -13,15 +13,15 @@ The image build does not use the private Python exporter or old modules.
 | Package | Function |
 | --- | --- |
 | `pixel6a-boot-support >= 1.0-2` | Initramfs USB networking, SSH diagnostics, root checks, and firmware loading rules. |
-| `pixel6a-runtime >= 1.0-2` | Hardware settings, protected startup, desktop helpers, and boot slot confirmation. |
+| `pixel6a-runtime >= 1.0-3` | Hardware settings, protected startup, desktop helpers, and boot slot confirmation. |
 | `pixel6a-runtime-modules >= 1.0-1` | Seven source-built helper modules, checked Device Tree sources, and the GPU shader check. |
 | `pixel6a-mfc` | GS101 H.264 decoder and startup service. |
-| `pixel6a-gstreamer-v4l2` | GStreamer 1.28.10 seek fix for Video Player. |
-| `pixel6a-phosh-gdk` | Phosh GDK settings for the tested kernel and GTK version. |
+| `pixel6a-gstreamer-v4l2 >= 1.28.10-3` | Video Player launcher and GStreamer 1.28.10 seek fix. |
+| `pixel6a-phosh-gdk >= 3.24.52-5` | Phosh GDK settings for the tested kernel and GTK version. |
 
 ## Configuration ownership
 
-Runtime `1.0-2` owns the ALSA profiles, WirePlumber rules, audio defaults,
+Runtime `1.0-3` owns the ALSA profiles, WirePlumber rules, audio defaults,
 Wi-Fi interface names, display and touch module settings, ALSA restore
 masks, and the greetd hardware ordering settings. Defaults are installed
 under `/usr/lib/` and `/usr/share/`. ALSA masks are installed under `/etc/`
@@ -41,9 +41,13 @@ contains generic initramfs settings.
 
 The builder keeps user creation, automatic login, desktop preferences,
 SELinux first-boot settings, image size, and boot image parameters.
-The runtime still requires user `pixel6a`, UID 1000, and the image root marker.
+The runtime reads the account from `/etc/pixel6a/session.conf`. The default
+is user `pixel6a`, UID 1000. The builder reads this file before user creation
+and generates greetd automatic login from `userdata/greetd.toml.in`.
+The image root marker is still required.
 
-Publish boot support and runtime `1.0-2` in COPR before building these images.
+Publish boot support `1.0-2`, runtime `1.0-3`, Phosh GDK `3.24.52-5`, and
+GStreamer `1.28.10-3` in COPR before building these images.
 Then run `make -B build`. The minimum versions prevent a build with missing
 hardware settings. Kernel and driver package versions are unchanged.
 These source changes still need COPR builds and phone tests.
@@ -54,27 +58,52 @@ modules-load, Wi-Fi link, WirePlumber, and greetd files. Remove old builder
 copies only if they contain no user changes. These files can override the
 new RPM defaults. Keep the packaged ALSA masks.
 
-## Review after the configuration move
+## Session and media settings
+
+To select another account before an image build, add
+`system-config/etc/pixel6a/session.conf` with these settings:
+
+```ini
+[Session]
+User=owner
+UID=1234
+```
+
+The UID must be from 1000 to 65535. Runtime helpers use this account for
+the user bus, PipeWire, media keys, display wake, and boot confirmation.
+Display wake changes to the configured account before its Python helper
+starts. Audio restoration and media keys keep root access for protected
+hardware and saved state. Do not change this file alone on an installed
+image. The account, home directory, and greetd settings must also match.
+
+`pixel6a-gstreamer-v4l2` owns `showtime-launch.sh`. The builder supplies
+the app launchers. The RPM requires GStreamer 1.28.10 and uses a separate
+plugin registry. Phosh GDK requires GTK `3.24.52-7.fc45` and the matching
+kernel. Both launchers stop with a clear message on a mismatch or a
+missing private library. A new library version needs a checked RPM update.
+
+`audio-defaults.json` is the source for speaker control values. The RPM
+generates the UCM profile from `HiFi.conf.in`. Audio restoration reads the
+same values. Playback volume stays at 1000, amplifier gain at 17, and
+digital volume at 817. Calibration and protection checks remain active.
+
+## Local review
 
 Local checks passed on 26 December 2026:
 
 - The expanded RPM install sections and package checks passed in test roots.
 - All installed files are covered by the RPM file lists. No package or builder file conflicts remain.
-- All 21 audio, firmware, and boot-record tests passed.
+- All 42 session, audio, firmware, boot-record, and launcher tests passed.
 - The builder preset step enabled 20 units, including the H.264 decoder. ALSA restore stayed masked.
 - The Phosh suspend service kept its vendor startup link.
-- The explicit systemd ordering graph has 64 edges and no cycles. Firmware extraction still precedes udev and module loading.
-- Shell and RPM syntax, documentation links, and patch whitespace passed.
+- The explicit systemd ordering graph has 65 edges and no cycles. Firmware extraction still precedes udev and module loading.
+- The generated UCM profile matches the previous profile exactly.
+- The account change works with `NoNewPrivileges` in a mapped user namespace.
+- Shell and RPM syntax and patch whitespace passed.
 
-COPR builds and phone tests remain. Only boot support and runtime need
-new RPM builds for this change. The external drivers need no rebuild.
-
-Remaining maintenance recommendations:
-
-1. Put the session user name and UID in one configuration file. Runtime helpers still repeat `pixel6a` and `1000`.
-2. Move `showtime-launch.sh` into `pixel6a-gstreamer-v4l2`. The builder still selects the private plugin and its version.
-3. Make the private GTK and GStreamer version requirements explicit. Current launchers can use the normal libraries when their version checks fail.
-4. Keep amplifier values aligned between UCM and audio restoration. Both use gain `17` and digital volume `817` at different startup stages.
+COPR builds and phone tests remain. The library install checks used test
+files. They did not compile GTK or GStreamer. Publish the four versions
+listed above before image tests. The external drivers need no rebuild.
 
 ## Earlier device results
 
@@ -94,15 +123,14 @@ ABI. Package names use stable device and function names.
 Renamed RPMs replace the previous package names during upgrades. COPR builds each package from public
 source. No source RPM is built on the host.
 
-`greetd` waits for hardware startup. The session runs as `pixel6a`, UID
-1000. It selects GLES2 and private Mesa only after the GPU check passes.
+`greetd` waits for hardware startup. The default session runs as `pixel6a`,
+UID 1000. It selects GLES2 and private Mesa only after the GPU check passes.
 Otherwise, it selects Pixman. Settings uses the Cairo GTK renderer.
 Launchers identify mobile apps so the Phosh filter does not hide them.
 
-Video Player uses the private V4L2 plugin only while the Fedora GStreamer
-version is 1.28.10. It keeps a separate plugin registry. Other apps use
-their normal plugin paths. Rebuild the plugin before enabling this fix
-with a different GStreamer version.
+Video Player requires the private V4L2 plugin and Fedora GStreamer 1.28.10.
+It keeps a separate plugin registry. Other apps use their normal plugin
+paths. Rebuild and check the plugin before using another GStreamer version.
 
 The cloud image build needs no firmware files. Release 1-6 adds a root
 filesystem service to extract them on the phone. It uses the checked

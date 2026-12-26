@@ -12,8 +12,8 @@ prepare_root "$@"
 # The driver dependencies select the matching Pixel 6a kernel.
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
     "${KERNEL_PACKAGE:-kernel-pixel6a >= 7.3.0-1}" \
-    'pixel6a-runtime >= 1.0-2' \
-    pixel6a-gstreamer-v4l2 \
+    'pixel6a-runtime >= 1.0-3' \
+    'pixel6a-gstreamer-v4l2 >= 1.28.10-3' \
     selinux-policy-targeted \
     wpa_supplicant \
     @phosh-desktop \
@@ -38,10 +38,16 @@ prepare_root "$@"
     systemd-pam \
     v4l-utils
 cp -a --no-preserve=ownership "$repo/system-config/." "$root/"
-chmod 0755 "$root/usr/libexec/pixel6a/showtime-launch.sh"
 chmod 0700 "$root/root" "$root/root/.ssh"
 chmod 0600 "$root/root/.ssh/authorized_keys"
-chroot "$root" useradd --uid 1000 --groups audio,video,render,input --create-home pixel6a
+# Use the same account settings as the runtime helpers.
+session_identity=$(python3 "$root/usr/libexec/pixel6a/session.py" \
+    --config "$root/etc/pixel6a/session.conf" identity)
+read -r session_user session_uid <<< "$session_identity"
+chroot "$root" useradd --uid "$session_uid" --groups audio,video,render,input \
+    --create-home "$session_user"
+sed "s/@SESSION_USER@/$session_user/g" "$repo/userdata/greetd.toml.in" > "$root/etc/greetd/config.toml"
+chmod 0644 "$root/etc/greetd/config.toml"
 chroot "$root" authselect select local --force
 chroot "$root" dconf update
 install -m 0644 /dev/null "$root/.pixel6a-fedora-root"

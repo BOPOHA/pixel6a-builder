@@ -169,14 +169,14 @@ The transaction also enables `fedora-cisco-openh264` for the full OpenH264 codec
 The boot image uses the kernel from the COPR package.
 
 The current COPR kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
-Kernel and driver RPMs use version `7.3.0`. Boot support and runtime use
-`1.0-2.fc45`. Runtime modules use `1.0-1.fc45`. Driver names have no
-kernel generation suffix.
+Kernel and driver RPMs use version `7.3.0`. Boot support uses `1.0-2.fc45`.
+Runtime uses `1.0-3.fc45`. Runtime modules use `1.0-1.fc45`.
+Driver names have no kernel generation suffix.
 After this update, run `make -B build`. Build boot and userdata together
 so their kernel modules match. Existing image targets
 do not rebuild when package versions change.
 
-The image installs `pixel6a-runtime >= 1.0-2`. Its dependencies include
+The image installs `pixel6a-runtime >= 1.0-3`. Its dependencies include
 `pixel6a-boot-support >= 1.0-2` and the signed driver packages.
 The runtime supplies protected battery, CPU, audio, radio, display, and
 GPU startup. It also supplies NFC, camera GPIO, media keys, and display
@@ -187,7 +187,10 @@ Hardware configuration is owned by COPR. See
 [configuration ownership](runtime-packages.md#configuration-ownership)
 for paths and the required COPR builds.
 
-The session runs as UID 1000. It selects GLES2 and private Mesa after the
+The default session runs as UID 1000. The runtime owns its account settings
+in `/etc/pixel6a/session.conf`. The builder uses these settings for user
+creation and automatic login. See [session and media settings](runtime-packages.md#session-and-media-settings).
+The session selects GLES2 and private Mesa after the
 GPU check passes. Otherwise, it selects Pixman. Settings uses the Cairo
 GTK renderer. The user confirmed native screen output and brightness.
 See [driver checks](driver-support.md) for results and open tests.
@@ -242,12 +245,12 @@ in a separate cold-reset test image.
 The dracut command forces a generic initramfs with legacy LZ4 compression.
 It disables host-only settings, early microcode, and stripping.
 These command options override Fedora's dracut defaults.
-The user has UID 1000 and belongs to the `audio`, `video`, `render`, and `input` groups.
+The configured user belongs to the `audio`, `video`, `render`, and `input` groups.
 The image installs `cracklib-dicts` for password dictionary checks.
 Settings launchers come from `/etc/skel`. `useradd` gives the user ownership
 of these files. Dconf defaults start Phosh unlocked and disable idle suspend.
 The Phosh power menu has a Suspend button for manual use.
-The image also loads the touchscreen module and supplies Wi-Fi interface names,
+The runtime RPM loads the touchscreen module and supplies Wi-Fi interface names,
 ALSA UCM profiles, WirePlumber settings, and muted audio defaults.
 The UCM speaker path requires the runtime calibration marker.
 ALSA restore services and their udev rule are disabled.

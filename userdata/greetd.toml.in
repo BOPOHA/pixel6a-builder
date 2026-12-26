@@ -8,4 +8,4 @@ user = "greetd"
 
 [initial_session]
 command = "/usr/libexec/pixel6a/desktop-session.sh"
-user = "pixel6a"
+user = "@SESSION_USER@"
