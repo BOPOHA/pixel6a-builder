@@ -15,7 +15,13 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 dnf5 -y --refresh --setopt=gpgcheck=true upgrade
 dnf5 -y --setopt=gpgcheck=true install \
     android-tools binutils cpio diffutils dracut dtc e2fsprogs gawk git kmod lz4 make \
-    openssh-clients rpm shadow-utils util-linux
+    libcap openssh-clients rpm shadow-utils util-linux
+
+# Use setuid ID mapping helpers in this temporary container.
+for helper in /usr/bin/newuidmap /usr/bin/newgidmap; do
+    setcap -r "$helper"
+    chmod u+s "$helper"
+done
 
 if ! getent group "$BUILD_GID" >/dev/null; then
     groupadd --gid "$BUILD_GID" ci-builder
