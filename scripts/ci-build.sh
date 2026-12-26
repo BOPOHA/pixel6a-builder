@@ -17,12 +17,6 @@ dnf5 -y --setopt=gpgcheck=true install \
     android-tools binutils cpio diffutils dracut dtc e2fsprogs gawk git kmod lz4 make \
     openssh-clients rpm shadow-utils util-linux
 
-# Permit user namespaces on this temporary GitHub runner.
-apparmor_setting=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
-if [[ -f $apparmor_setting && $(< "$apparmor_setting") != 0 ]]; then
-    printf '0\n' > "$apparmor_setting"
-fi
-
 if ! getent group "$BUILD_GID" >/dev/null; then
     groupadd --gid "$BUILD_GID" ci-builder
 fi

@@ -56,8 +56,9 @@ tools. It creates a normal build user with the runner user IDs and
 GID maps before `make build` starts. The image scripts run as this user.
 
 The container needs `--privileged` for temporary mounts and user
-namespaces. On this temporary runner, setup also permits user namespaces
-if AppArmor blocks them. This setup runs only in the CI container.
+namespaces. On this temporary runner, the workflow permits user namespaces
+on the Ubuntu host before starting Docker. Docker can hide the AppArmor
+setting from the container. This setup changes only the temporary CI host.
 The image scripts still use `unshare` and need no `sudo` or Podman storage.
 The workflow uses no QEMU, package cache, or local firmware files.
 DNF selects the current signed Fedora 45 and COPR packages.

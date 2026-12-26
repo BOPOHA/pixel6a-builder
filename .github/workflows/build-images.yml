@@ -34,6 +34,10 @@ jobs:
 
       - name: Build with current Fedora 45 packages
         run: |
+          # Permit user namespaces on the temporary Ubuntu runner.
+          if [[ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
           docker run --rm --privileged --pull=always \
             --env GITHUB_ACTIONS \
             --env BUILD_UID="$(id -u)" --env BUILD_GID="$(id -g)" \
