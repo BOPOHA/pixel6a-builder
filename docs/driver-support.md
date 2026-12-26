@@ -36,10 +36,10 @@ No SSH public key was committed.
 | Battery and charge | Battery reports 94%. Temperature is valid. The 80% policy reports `inhibit-charge`. | Earlier battery percentage checks passed. Test unplugged use and both charge thresholds. |
 | CPU | Thermal startup and the CPU guard run. | Full stock limits and real hot-trip tests remain open. |
 | Wi-Fi | Startup passed. A scan found 13 networks. | Earlier connection and routing tests reached 440 Mbps download and 230 Mbps upload. Repeat connection after this clean install. |
-| Bluetooth | Startup passed. The controller is powered. | Earlier mouse input passed. Headset sound and coexistence tests remain open. |
-| Audio | Both factory calibration checks passed. Speaker controls are 1000, gain 17, and digital volume 817. PipeWire starts muted. | Earlier speaker playback and volume key tests passed. Microphone and Bluetooth audio need physical tests. |
+| Bluetooth | Startup passed. The controller is powered. | Earlier mouse input passed. On 27 December 2026, the user confirmed headset audio. Headset microphone input and coexistence tests remain open. |
+| Audio | Both factory calibration checks passed. Speaker controls are 1000, gain 17, and digital volume 817. PipeWire starts muted. | Earlier speaker playback and volume key tests passed. On 27 December 2026, the user confirmed Bluetooth headset audio and browser microphone input through YouTube voice search. Bluetooth headset microphone input remains untested. |
 | Video | The decoder node starts. GStreamer selects the private V4L2 plugin. The packaged Video Player launcher passes its checks and runs `--help`. | Earlier generated H.264 decoding and seeks passed. Test a longer clip. |
-| NFC | Runtime startup remains included. | Earlier controller registration passed. Tag detection remains open. |
+| NFC | Controller startup, initialization, and target detection passed. Six standalone scans passed after recovery. Two read-only ISO-DEP tests each read a 40-byte card directory response with status `9000`. | The earlier stalled state needs a confirmed cause. Repeat after tag removal. NDEF reading, payments, and card emulation remain untested. |
 | Settings | The desktop package remains installed. | Earlier Settings tests passed. Repeat the remaining panels. |
 
 ## New driver preparation tests
@@ -113,11 +113,109 @@ RTC needs its class interface. Camera needs correct clocks and capture
 support. Vibration and GNSS need GPIO direction reads and later native
 interfaces. Modem needs controller nodes and its boot and data paths.
 
-NFC tag detection, microphone input, and Bluetooth headset audio are
-available paths for physical tests. No new code change is selected for
-these tests yet. A failed test can still require a fix.
-For NFC, use a known tag. For microphone input, record and play speech.
-For Bluetooth audio, pair a headset and check playback and microphone input.
+On 27 December 2026, the user confirmed Bluetooth headset audio.
+The user also confirmed browser microphone input through YouTube voice
+search. This does not identify which microphone the browser selected.
+Bluetooth headset microphone input remains untested.
+On 27 December 2026, the user confirmed NFC target detection with
+`nfctool`. One physical scan found a tag. Repeat after tag removal.
+Two later read-only tests read raw card directory data. NDEF reading and
+other NFC functions remain untested.
+
+## NFC tag test
+
+The phone controller uses Linux NFC/NCI. It registers as `nfc0`.
+It is not a PC/SC reader. `pcscd` and `pcsc_scan` do not test this path.
+Use the Fedora `neard-tools` package and its `nfctool` command.
+On 27 December 2026, controller enable, initialization, a five-second
+initiator poll, and disable passed. The user then ran
+`nfctool -d nfc0 -1 -p`. It reported `Targets found for nfc0` and one tag.
+This confirms physical target detection. Tag type and data were not recorded.
+
+Run these commands as root on the phone:
+
+```sh
+dnf5 install neard-tools
+nfctool --list
+nfctool -d nfc0 --enable
+nfctool -d nfc0 --poll=Initiator
+```
+
+Hold a known ISO-DEP tag against the back of the phone, between the camera
+area and the center. Look for a target discovery event. Polling can end
+after detection. If it stays active, press Ctrl+C.
+Then turn the controller off:
+
+```sh
+nfctool -d nfc0 --disable
+```
+
+Remove the tag and repeat once. The current driver does not advertise
+MIFARE or ISO 15693 support. Use a supported tag for this first test.
+Target discovery does not qualify NDEF reading, payments, or card emulation.
+
+### Repeat-scan timeout
+
+The user later reported `Connection timed out` during repeat polling.
+`neard` was active on the same adapter. A controlled failure trace showed
+`CORE_SET_CONFIG` queued to the transport. The IRQ count stayed at 251.
+No NCI reply was recorded for that request. The trace does not prove
+whether the I2C write completed or why the controller did not reply.
+
+The driver limits its RX header log rate. A missing header line alone
+does not prove a missing frame. An increased IRQ count alone does not
+prove a valid NCI response. Temporary NCI core logs checked the responses.
+
+Stopping `neard` and reloading `pixel6a_st21nfc` restored polling.
+The first scan then received both successful configuration replies and
+detected a tag. Three separate enable–poll–disable cycles passed without
+a module reload. Two further scans passed with the controller left
+powered, including a 15-second gap. All six scans detected a target.
+These detection scans did not test peer data transfer or tag data reading.
+
+Both daemon state and driver state changed during recovery. The exact
+cause of the earlier stalled state is not proved. `neard` integration
+remains unqualified. No driver code or persistent startup setting changed.
+Temporary debug logging and recovery timers were removed. The controller
+was disabled after the tests. SSH, Phosh, and protection services stayed active.
+
+Use one user-space controller for these tests. If `neard` is running,
+stop it before using `nfctool`:
+
+```sh
+systemctl stop neard.service
+```
+
+If the controller remains stalled, the tested recovery sequence is:
+
+```sh
+nfctool -d nfc0 --disable
+modprobe -r pixel6a_st21nfc
+systemctl restart pixel6a-nfc-setup.service
+nfctool -d nfc0 --enable
+nfctool -d nfc0 --poll=Initiator
+```
+
+After detection, disable the controller. Do not use `neard` D-Bus power
+commands during a standalone `nfctool` test.
+
+### Raw card data reading
+
+On 27 December 2026, a temporary Python tool used a Linux `AF_NFC`
+`SOCK_SEQPACKET` socket to send read-only ISO-DEP commands to the user's
+card. `neard` stayed stopped during the tests.
+
+The standard NDEF application selection returned `6A82` (not found).
+Selection of the contactless directory `2PAY.SYS.DDF01` returned a
+40-byte response with status `9000` (success). Two separate scans and
+reads passed. This confirms raw card data exchange. It does not qualify
+NDEF reading or payment functions.
+
+The tool did not decrypt or interpret the response. It saved the bytes
+only on the phone, under `/var/tmp/pixel6a-tests/`, with file mode `0600`.
+No card data was copied to Git. NFC was disabled after each test.
+SSH, Phosh, and protection services passed their checks. The recovery
+timer was stopped. No driver code or startup setting changed.
 
 ## Test limits
 
