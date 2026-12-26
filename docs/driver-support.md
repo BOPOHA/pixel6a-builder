@@ -49,6 +49,9 @@ The builder does not include them in userdata. They have no startup
 services. Each stage used a separate 180-second recovery timer.
 SSH, Phosh, and the protection services passed after each completed stage.
 All manual test modules were unloaded after the tests.
+The user then requested another camera module load. Both camera test
+modules loaded again. The PMIC outputs returned to off. Phosh and the
+protection services stayed active. This did not enable camera capture.
 
 | Package | Version and release | Device result | Remaining function |
 | --- | --- | --- | --- |
@@ -79,6 +82,42 @@ Native interfaces need a separate kernel build and device tests.
 These preparation results do not prove camera capture, vibration output,
 satellite reception, or modem operation. No automatic startup was added
 for the five test packages.
+
+## Suspend tests
+
+On 26 December 2026, the user ran two manual suspend attempts.
+The configured sleep mode is `freeze`, which uses `s2idle`.
+These tests do not qualify deep suspend.
+
+| Start time, UTC | Result |
+| --- | --- |
+| 22:46:42 | Systemd completed suspend and returned at 22:47:01. The user could use SSH after resume. Wi-Fi reported a PCI state warning and a firmware crash during resume. |
+| 22:47:17 | Suspend failed. Wi-Fi device `0000:01:00.0` returned `-1` because a wake lock was held. Systemd reported `Operation not permitted`. |
+
+Kernel statistics report one successful attempt and one failed attempt.
+The failed step is device suspend. The failed device is the Wi-Fi endpoint.
+The error comes from `dhdpcie_pci_suspend` in `bcmdhd4389`.
+The exact cause of the first Wi-Fi firmware crash is not confirmed.
+
+After both attempts, SSH, Phosh, CPU protection, charge policy, and
+protected audio services were active. No user service failed.
+`systemd-suspend.service` remained failed after the second attempt.
+No software or startup setting was changed for these tests.
+Keep suspend readiness partial. Fix and repeat Wi-Fi suspend and resume
+before enabling automatic suspend.
+
+## Physical validation
+
+None of the five preparation drivers needs only human validation.
+RTC needs its class interface. Camera needs correct clocks and capture
+support. Vibration and GNSS need GPIO direction reads and later native
+interfaces. Modem needs controller nodes and its boot and data paths.
+
+NFC tag detection, microphone input, and Bluetooth headset audio are
+available paths for physical tests. No new code change is selected for
+these tests yet. A failed test can still require a fix.
+For NFC, use a known tag. For microphone input, record and play speech.
+For Bluetooth audio, pair a headset and check playback and microphone input.
 
 ## Test limits
 
