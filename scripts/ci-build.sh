@@ -19,7 +19,9 @@ dnf5 -y --setopt=gpgcheck=true install \
 
 # Use setuid ID mapping helpers in this temporary container.
 for helper in /usr/bin/newuidmap /usr/bin/newgidmap; do
-    setcap -r "$helper"
+    if [[ -n $(getcap "$helper") ]]; then
+        setcap -r "$helper"
+    fi
     chmod u+s "$helper"
 done
 
