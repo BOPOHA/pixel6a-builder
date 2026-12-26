@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: MIT
+name: Build images
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build all three images
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 90
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-digest: ${{ steps.upload.outputs.artifact-digest }}
+      artifact-url: ${{ steps.upload.outputs.artifact-url }}
+    steps:
+      - name: Get the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build with current Fedora 45 packages
+        run: |
+          docker run --rm --privileged --pull=always \
+            --env GITHUB_ACTIONS \
+            --env BUILD_UID="$(id -u)" --env BUILD_GID="$(id -g)" \
+            --volume "$GITHUB_WORKSPACE:/workspace" --workdir /workspace \
+            registry.fedoraproject.org/fedora:45 bash scripts/ci-build.sh
+
+      - name: Create and check the image checksums
+        run: |
+          sha256sum boot.img userdata.img vendor_boot.img > SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+
+      - name: Upload the images and checksums
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pixel6a-images-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            boot.img
+            userdata.img
+            vendor_boot.img
+            SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  verify:
+    name: Check the uploaded artifact
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+    steps:
+      - name: Download and check the artifact and images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ needs.build.outputs.artifact-digest }}
+          ARTIFACT_URL: ${{ needs.build.outputs.artifact-url }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > images.zip
+          printf '%s  images.zip\n' "$ARTIFACT_DIGEST" | sha256sum --check --strict
+          unzip -q images.zip -d images
+          cd images
+          sha256sum --check --strict SHA256SUMS
+          {
+            printf 'Download [the three images and SHA256SUMS](%s).\n\n' "$ARTIFACT_URL"
+            printf 'The GitHub artifact and all three image checksums passed.\n\n'
+            printf 'Artifact SHA-256: `%s`\n\n' "$ARTIFACT_DIGEST"
+            printf '```text\n'
+            cat SHA256SUMS
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,22 +1,82 @@
 # Pixel 6a runtime packages
 
 Current versions are `7.3.0` for the kernel and external drivers,
-and `1.0-1.fc45` for runtime packages. The exact kernel ABI is
+and `1.0-2.fc45` for boot support and runtime. Runtime modules use
+`1.0-1.fc45`. The exact kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. Historical release numbers below record
 earlier phone tests. They do not describe tests of the new RPMs.
 
-The builder owns image settings. COPR owns driver modules and hardware
-startup. DNF installs the runtime packages and their driver dependencies.
+The builder owns image settings. COPR owns driver modules, hardware
+settings, and startup. DNF installs the runtime and its dependencies.
 The image build does not use the private Python exporter or old modules.
 
 | Package | Function |
 | --- | --- |
-| `pixel6a-boot-support >= 1.0-1` | Initramfs USB networking, SSH diagnostics, and userdata root checks. |
-| `pixel6a-runtime >= 1.0-1` | Protected hardware startup, desktop helpers, and boot slot confirmation. |
+| `pixel6a-boot-support >= 1.0-2` | Initramfs USB networking, SSH diagnostics, root checks, and firmware loading rules. |
+| `pixel6a-runtime >= 1.0-2` | Hardware settings, protected startup, desktop helpers, and boot slot confirmation. |
 | `pixel6a-runtime-modules >= 1.0-1` | Seven source-built helper modules, checked Device Tree sources, and the GPU shader check. |
 | `pixel6a-mfc` | GS101 H.264 decoder and startup service. |
 | `pixel6a-gstreamer-v4l2` | GStreamer 1.28.10 seek fix for Video Player. |
 | `pixel6a-phosh-gdk` | Phosh GDK settings for the tested kernel and GTK version. |
+
+## Configuration ownership
+
+Runtime `1.0-2` owns the ALSA profiles, WirePlumber rules, audio defaults,
+Wi-Fi interface names, display and touch module settings, ALSA restore
+masks, and the greetd hardware ordering settings. Defaults are installed
+under `/usr/lib/` and `/usr/share/`. ALSA masks are installed under `/etc/`
+before hardware startup. Audio startup checks these masks.
+
+The runtime requires boot support `1.0-2`, the H.264 decoder, Phosh GDK,
+and the audio stack. Its preset includes the decoder. The builder gets the
+installed Pixel 6a unit names and applies their RPM presets with
+`systemctl --root=... preset UNIT...`. It enables greetd, NetworkManager,
+SSH, and the system clock service as image choices.
+
+Boot support generates the root modprobe blacklist and the initramfs
+driver exclusions from one `firmware-modules.conf` source. Both stages
+block firmware-dependent drivers until the root firmware service runs.
+Boot support also selects the UFS drivers. The builder dracut configuration
+contains generic initramfs settings.
+
+The builder keeps user creation, automatic login, desktop preferences,
+SELinux first-boot settings, image size, and boot image parameters.
+The runtime still requires user `pixel6a`, UID 1000, and the image root marker.
+
+Publish boot support and runtime `1.0-2` in COPR before building these images.
+Then run `make -B build`. The minimum versions prevent a build with missing
+hardware settings. Kernel and driver package versions are unchanged.
+These source changes still need COPR builds and phone tests.
+
+A fresh userdata build removes the old builder hardware overrides. For an
+RPM upgrade of an existing image, first check the old `/etc/` modprobe,
+modules-load, Wi-Fi link, WirePlumber, and greetd files. Remove old builder
+copies only if they contain no user changes. These files can override the
+new RPM defaults. Keep the packaged ALSA masks.
+
+## Review after the configuration move
+
+Local checks passed on 26 December 2026:
+
+- The expanded RPM install sections and package checks passed in test roots.
+- All installed files are covered by the RPM file lists. No package or builder file conflicts remain.
+- All 21 audio, firmware, and boot-record tests passed.
+- The builder preset step enabled 20 units, including the H.264 decoder. ALSA restore stayed masked.
+- The Phosh suspend service kept its vendor startup link.
+- The explicit systemd ordering graph has 64 edges and no cycles. Firmware extraction still precedes udev and module loading.
+- Shell and RPM syntax, documentation links, and patch whitespace passed.
+
+COPR builds and phone tests remain. Only boot support and runtime need
+new RPM builds for this change. The external drivers need no rebuild.
+
+Remaining maintenance recommendations:
+
+1. Put the session user name and UID in one configuration file. Runtime helpers still repeat `pixel6a` and `1000`.
+2. Move `showtime-launch.sh` into `pixel6a-gstreamer-v4l2`. The builder still selects the private plugin and its version.
+3. Make the private GTK and GStreamer version requirements explicit. Current launchers can use the normal libraries when their version checks fail.
+4. Keep amplifier values aligned between UCM and audio restoration. Both use gain `17` and digital volume `817` at different startup stages.
+
+## Earlier device results
 
 Runtime release 1-3 ignores blank lines when it compares the generated
 display and GPU Device Tree sources. It keeps all hardware value checks.
@@ -58,8 +118,8 @@ It supports primary and backup metadata. If the super symlink is absent,
 The service runs after the root remount. It runs before
 `systemd-modules-load.service` and `systemd-udev-trigger.service`.
 It has `DefaultDependencies=no`.
-The RPM also blocks automatic loading of firmware-dependent modules.
-The builder omits those modules from the initramfs. The audio, Wi-Fi,
+Boot support blocks automatic loading of firmware-dependent modules.
+It also omits those modules from the initramfs. The audio, Wi-Fi,
 Bluetooth, and MFC services require firmware extraction through unit
 settings. They load their modules explicitly after extraction succeeds.
 No module reload is used. AOC autoload remains disabled.

@@ -1,6 +1,0 @@
-# SPDX-License-Identifier: MIT
-[Match]
-OriginalName=aware_nmi0 wlan1
-
-[Link]
-NamePolicy=keep

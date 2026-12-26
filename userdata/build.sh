@@ -12,16 +12,12 @@ prepare_root "$@"
 # The driver dependencies select the matching Pixel 6a kernel.
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
     "${KERNEL_PACKAGE:-kernel-pixel6a >= 7.3.0-1}" \
-    'pixel6a-boot-support >= 1.0-1' \
-    'pixel6a-runtime >= 1.0-1' \
-    pixel6a-mfc \
+    'pixel6a-runtime >= 1.0-2' \
     pixel6a-gstreamer-v4l2 \
     selinux-policy-targeted \
     wpa_supplicant \
-    pixel6a-phosh-gdk \
     @phosh-desktop \
     acl \
-    alsa-utils \
     chrony \
     cracklib-dicts \
     dbus-daemon \
@@ -34,14 +30,11 @@ prepare_root "$@"
     libcamera-tools \
     mpv \
     nautilus \
-    pipewire-utils \
-    python3-gobject \
     seatd \
     wtype \
     upower \
     gnome-keyring \
     gnome-bluetooth \
-    pipewire \
     systemd-pam \
     v4l-utils
 cp -a --no-preserve=ownership "$repo/system-config/." "$root/"
@@ -56,15 +49,17 @@ install -m 0644 /dev/null "$root/.pixel6a-fedora-root"
 install -m 0644 /dev/null "$root/usr/lib/clock-epoch"
 # Select greetd as the image display manager.
 systemctl --root="$root" disable phrog.service
+# Apply the service defaults from the installed Pixel 6a RPMs.
+pixel6a_units=()
+for unit in "$root"/usr/lib/systemd/system/pixel6a-*; do
+    if [[ -f $unit ]]; then
+        pixel6a_units+=("${unit##*/}")
+    fi
+done
+(( ${#pixel6a_units[@]} > 0 )) || die 'No Pixel 6a systemd units are installed.'
+systemctl --root="$root" preset "${pixel6a_units[@]}"
 systemctl --root="$root" --force enable \
-    greetd.service NetworkManager.service sshd.service chronyd.service pixel6a-usb.service \
-    pixel6a-firmware.service pixel6a-boot-success.service \
-    pixel6a-battery-setup.service pixel6a-charge-policy.timer pixel6a-wifi-setup.service \
-    pixel6a-cpu-guard.service pixel6a-audio-setup.service pixel6a-audio-ready.service \
-    pixel6a-audio-state.service pixel6a-bluetooth-setup.service pixel6a-display-setup.service \
-    pixel6a-gpu-setup.service pixel6a-gpu-monitor.service pixel6a-camera-gpio-setup.service \
-    pixel6a-nfc-setup.service pixel6a-media-keys.service pixel6a-display-wake.service \
-    pixel6a-mfc.service
+    greetd.service NetworkManager.service sshd.service chronyd.service
 printf 'PARTLABEL=userdata / ext4 defaults,x-systemd.growfs 0 1\n' > "$root/etc/fstab"
 chmod 0644 "$root/etc/fstab"
 

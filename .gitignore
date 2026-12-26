@@ -4,5 +4,6 @@
 /userdata.img
 /vendor_boot.img
 /known_hosts
+/SHA256SUMS
 /firmware/
 /.idea/
