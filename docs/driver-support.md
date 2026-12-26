@@ -1,99 +1,97 @@
 # Pixel 6a driver checks
 
-The current package set uses stable names and versions. The kernel ABI
-is `7.3.0-pixel6a.fc45.aarch64`. Kernel and driver RPMs use version `7.3.0`.
-Runtime RPMs use `1.0-1.fc45`. The results below record earlier builds.
-Repeat device tests after the new packages are installed.
+## Current image test
 
-These results record earlier Fedora 45 phone tests with the previous
-Pixel 6a kernel builds. The builder contains the same startup
-settings. On 25 December 2026, all three new images were flashed to slot
-`a`. The new userdata image booted with signed runtime 1-9.
-Extraction from retained super storage passed before static module loading
-and udev coldplug. All checked runtime services passed after flashing
-and a normal reboot. The earlier physical tests confirmed Phosh, battery
-reporting, Settings, and Wi-Fi networks. The new visual check is pending.
-The phone was then restored to stock Android. The user confirmed that
-stock Android works. The new driver stages below have no device results.
+Test date: 26 December 2026. The phone was first restored to stock Android.
+Then `make build` built all three images without host root access.
+`make flash` wrote userdata, vendor boot, and boot to slot `a`.
+The local image SHA-256 checks passed before flashing. A final normal
+reboot passed. Slot `a` stayed confirmed. No system or user services failed.
+All manual modules stayed unloaded. No test recovery timer remained.
 
-| Function | Current result | Remaining test or limit |
+| Signed package | Version and release | COPR build |
 | --- | --- | --- |
-| Boot and storage | The new 3 GiB image mounts userdata and grows to 109 GiB. USB SSH works. | All three image writes passed. First-boot relabeling and a normal reboot passed. Slot `a` stays confirmed. |
-| Display and touch | Native DSI and Phosh run. The user confirms screen output. | The user confirms screen-off wake during background video playback. Repeat cold boot tests. |
-| Brightness | Logind changes 600 to 300 and restores 600. The user confirms the slider changes screen light. | Repeat after a clean install. |
-| GPU | Mali-G78 Panfrost passes three shader and pixel checks. | Dynamic clocks and system suspend remain open. |
-| Battery | Valid battery data and UPower reporting work. The user confirms the percentage. | Test unplugged use and cold boot without USB. |
-| Charge control | The protected 80% policy runs. Charging stays inhibited above the limit. | Observe charging below 78% and stopping at 80%. |
-| CPU | Three thermal zones, frequency limits, and the guard run. | Full stock limits and real hot-trip tests remain open. |
-| Wi-Fi | The user confirms connection, routing, 440 Mbps download, and 230 Mbps upload. | Repeat reconnect and cold boot. |
-| Bluetooth | Firmware startup and the 921600 baud setting pass. The controller is powered. | The user confirms Bluetooth mouse input. Headset sound and long Wi-Fi coexistence need physical tests. |
-| Audio | All 69 AOC services and both factory calibration checks pass. Desktop audio starts muted. | The user confirms speaker playback and volume keys. The user confirms full volume with stock gain 17. Microphone and Bluetooth audio need physical tests. |
-| Video | Signed MFC and GStreamer packages are installed. The H.264 decoder node starts and decodes a generated 1080p clip. | Hardware decoding continues after seeks to two seconds and zero. Test Video Player with a longer clip. |
-| NFC | The controller registers. No card command was sent. | Test tag detection. |
-| Camera GPIO | The GPIO driver registers with all outputs off. | The first camera package adds manual clock and PMIC tests. The modules compile for the previous kernel. Device tests and camera capture remain open. |
-| Settings | The user confirms Settings works. | Test the remaining panels. |
+| `kernel-pixel6a` | `7.3.0-1.fc45` | Existing stable kernel |
+| `pixel6a-boot-support` | `1.0-2.fc45` | [11598550](https://copr.fedorainfracloud.org/coprs/build/11598550) |
+| `pixel6a-runtime` | `1.0-3.fc45` | [11598554](https://copr.fedorainfracloud.org/coprs/build/11598554) |
+| `pixel6a-phosh-gdk` | `3.24.52-5.fc45` | [11598551](https://copr.fedorainfracloud.org/coprs/build/11598551) |
+| `pixel6a-gstreamer-v4l2` | `1.28.10-3.fc45` | [11598553](https://copr.fedorainfracloud.org/coprs/build/11598553) |
 
-Modem, GNSS, vibration, and hardware RTC are not qualified. The Pixel 6a
-has no hardware support for USB-C display output. Do not add a driver
-for this function. The Phosh power menu has a Suspend button for manual use.
-Suspend and resume tests remain open. Keep automatic suspend disabled.
-Enforcing SELinux remains open. The image uses permissive mode.
+The kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
+GTK is `3.24.52-7.fc45`. GStreamer plugins-good is `1.28.10-2.fc45`.
+The private library requirements select these tested versions.
 
-On 26 December 2026, five initial driver stages were checked without
-device access. Each COPR package has an exact stable kernel ABI requirement.
-None is included in userdata. None has a startup service. Build signed
-test RPMs from COPR before device tests. Test one stage at a time.
-Add startup settings only after the device tests pass.
+The [GitHub image build](https://github.com/BOPOHA/pixel6a-builder/actions/runs/52013805906)
+also passed. It built all three images. Its second job checked the
+uploaded ZIP digest and each image SHA-256. The phone test used the local
+images, which contain the user's local SSH access settings.
+No SSH public key was committed.
 
-| COPR package | Initial implementation | Remaining function |
+| Function | Current remote check | Physical test or limit |
 | --- | --- | --- |
-| `pixel6a-camera` | Camera clock reads and the stock PMIC power sequence. | Sensor clock, supply mapping, CSI, ISP, and capture. |
-| `pixel6a-rtc` | Two RTC snapshots and a separate stock read latch test. | RTC class, hardware time setting, alarms, and backup power. |
-| `pixel6a-vibration` | CS40L26A identification and a separate reset test. | Firmware, protected actuator output, and force feedback. |
-| `pixel6a-gnss` | Dedicated SPI5 node, GPIO checks, a timed handshake, and one SSI frame. | GNSS class, firmware, userspace, and satellite fix. |
-| `pixel6a-modem` | Existing PCIe state and a checked single-frame SIT codec. | Modem controller node, authenticated boot, mailbox, DMA, and WWAN. |
+| Boot and storage | Fedora starts from `PARTLABEL=userdata`. The 3 GiB filesystem grows to 109 GiB. USB SSH works. Slot `a` is confirmed. | First boot takes time for firmware extraction, relabeling, and hardware startup. |
+| Firmware | Extraction from retained `super` completed. Later startup skips extraction through the completion stamp. | No proprietary firmware is included in Git, COPR, or the build inputs. |
+| Desktop | Greetd and Phosh run. Phosh maps the private GDK library. No system or user services failed. | Repeat physical screen and touch checks on this image. |
+| Display and GPU | Native startup passed. Three shader and pixel checks passed at 151 MHz. Brightness reads 600 of 2047. | Earlier physical brightness and screen wake tests passed. Dynamic clocks and full suspend remain open. |
+| Battery and charge | Battery reports 94%. Temperature is valid. The 80% policy reports `inhibit-charge`. | Earlier battery percentage checks passed. Test unplugged use and both charge thresholds. |
+| CPU | Thermal startup and the CPU guard run. | Full stock limits and real hot-trip tests remain open. |
+| Wi-Fi | Startup passed. A scan found 13 networks. | Earlier connection and routing tests reached 440 Mbps download and 230 Mbps upload. Repeat connection after this clean install. |
+| Bluetooth | Startup passed. The controller is powered. | Earlier mouse input passed. Headset sound and coexistence tests remain open. |
+| Audio | Both factory calibration checks passed. Speaker controls are 1000, gain 17, and digital volume 817. PipeWire starts muted. | Earlier speaker playback and volume key tests passed. Microphone and Bluetooth audio need physical tests. |
+| Video | The decoder node starts. GStreamer selects the private V4L2 plugin. The packaged Video Player launcher passes its checks and runs `--help`. | Earlier generated H.264 decoding and seeks passed. Test a longer clip. |
+| NFC | Runtime startup remains included. | Earlier controller registration passed. Tag detection remains open. |
+| Settings | The desktop package remains installed. | Earlier Settings tests passed. Repeat the remaining panels. |
 
-All seven test modules compile and link for aarch64 with the exact
-the previous kernel development files. The GNSS overlay applies to the builder's
-the previous kernel DTB. SIT codec tests pass with AddressSanitizer and
-UndefinedBehaviorSanitizer. These are offline checks, not hardware passes.
+## New driver preparation tests
 
-Bluejay replaces the common CS40L25A node with CS40L26A. Use the Bluejay
-audio Device Tree and its active-low reset and 6 ms control-port delay.
-Do not use the common controller type or the CS40L50 driver.
-The previous kernel has RTC, GNSS, WWAN, and memoryless force feedback support
-disabled. It also has no modem PCIe controller node. The initial test
-stages keep this kernel ABI. Native service integration needs a new
-kernel build and separate qualification. A missing modem endpoint is a
-dependency result. It does not prove modem operation.
+Five signed test RPMs were installed separately on the phone.
+The builder does not include them in userdata. They have no startup
+services. Each stage used a separate 180-second recovery timer.
+SSH, Phosh, and the protection services passed after each completed stage.
+All manual test modules were unloaded after the tests.
 
-The camera PMIC test switches power off before it returns. The vibration
-test does not enable amplifier output. The RTC latch test writes only
-the stock read-update sequence. No sensor register or calibration data
-is written. Firmware and device keys stay out of these packages.
+| Package | Version and release | Device result | Remaining function |
+| --- | --- | --- | --- |
+| `pixel6a-rtc` | `7.3.0-1.fc45` | Snapshots are valid. The stock read latch gives advancing seconds. A read without the latch returns a stale sample. | RTC class, boot time, time setting, alarms, and backup power. |
+| `pixel6a-camera` | `7.3.0-1.fc45` | The stock PMIC sequence passed. The matrix reads zero. Outputs return to zero and direction mask 63. CIS clocks read 24.576 MHz. Requests for 24 MHz and 19.2 MHz both round to 12.288 MHz. | Correct sensor clocks, supplies, CSI, ISP, and capture. |
+| `pixel6a-vibration` | `7.3.0-2.fc45` | Release 1 blocked on an I2C lock. Release 2 fixes that error. Both repeated probes stop with `EOPNOTSUPP` at the GPIO direction check. No reset or amplifier output started. | Native GPIO direction reads, identification, firmware, protected output, and force feedback. |
+| `pixel6a-gnss` | `7.3.0-1.fc45` | The SPI5 test node loads and unloads. GPIO preflight stops with `EOPNOTSUPP`. Handshake and SSI receive were skipped. | Native GPIO direction reads, handshake, transport, GNSS class, firmware, and satellite fix. |
+| `pixel6a-modem` | `7.3.0-1.fc45` | The synthetic SIT codec passes. Controller, CP interface, and endpoint are absent. No link or modem was started. | Controller node, authenticated boot, mailbox, DMA, WWAN, calls, and data. |
 
-The new-image reboot test entered Fastboot. Slot `a` was not marked
-successful and had one retry left. `fastboot set_active a` reset the retry
-count. `fastboot reboot` then started Fedora and all runtime services passed.
-The exact cause of that Fastboot entry is not confirmed. Runtime release
-1-9 adds checked boot slot confirmation. The unit waits for battery setup
-to finish. Requiring the charge timer canceled the first service job when
-battery setup stopped that timer. The corrected service started after
-reboot. Slot `a` stayed confirmed. No system or user units failed.
-The new 3 GiB image contains signed runtime 1-9. All three flash writes
-passed. First-boot relabeling finished. The service confirmed slot `a`
-automatically. All checked runtime services passed. No system or user
-units failed. A normal reboot after flashing passed. Slot `a` stayed confirmed.
-Firmware extraction was skipped through the completion stamp. All checked
-runtime services passed again. The devinfo partition stayed read-only.
-`systemctl reboot --reboot-argument=bootloader` restarted Fedora during
-the test. Use Power and Volume Down to enter bootloader Fastboot mode.
+The corrected vibration RPM was built in
+[COPR build 11598624](https://copr.fedorainfracloud.org/coprs/build/11598624).
+Its signature passed on the host and phone. The code gets an adapter
+reference after the I2C scan releases its lock. The recovery timer
+restarted the phone after the first blocked probe. Shutdown needed extra
+time because that probe was blocked in the kernel.
 
-For physical tests, check what you see or hear on the phone. A compositor
-capture does not prove panel output. A decoder node does not prove video
-playback. Record failures and skipped tests.
+The native Samsung GPIO driver has input and output direction handlers.
+It has no direction-read handler. Keep the preparation driver checks.
+Add the missing kernel interface before repeating vibration and GNSS.
 
-The image contains no normal hardware test recovery timer. Each active
-hardware probe uses a separate 180-second timer. Stop that timer only after
-USB SSH, Phosh, and protection services pass. Keep the charge policy timer
-active during normal use.
+The stable kernel has RTC class, GNSS class, WWAN, and memoryless force
+feedback support disabled. The RTC preparation module does not set boot
+time. After recovery, the system clock returned to the image build time.
+RPM rejected the newer signature until the system clock was set from the
+host. The signature then passed. No signature check was bypassed.
+Native interfaces need a separate kernel build and device tests.
+
+These preparation results do not prove camera capture, vibration output,
+satellite reception, or modem operation. No automatic startup was added
+for the five test packages.
+
+## Test limits
+
+The Pixel 6a has no hardware support for USB-C display output.
+Do not add a driver for this function. The Phosh power menu has a Suspend
+button for manual tests. Keep automatic suspend disabled until suspend
+and resume pass. SELinux uses permissive mode. Enforcing mode remains open.
+
+For physical tests, record what you see or hear on the phone.
+A compositor capture does not prove panel output.
+A decoder node does not prove video playback.
+Record failures and skipped tests.
+
+The normal image has no hardware test recovery timer.
+Stop each test timer only after SSH, Phosh, and protection checks pass.
+Keep the charge policy timer active during normal use.
