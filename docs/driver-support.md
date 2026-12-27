@@ -573,5 +573,27 @@ is claimed.
 
 Kernel release 6 did not restore USB in its first RAM test. The saved kernel
 was restored. Kernel release 7 removes the new automatic modem GPIO direction
-reads and retains the HSI1 and CP memory resources. Its hardware test remains
-open. Keep modem startup manual until CP boot and communication pass.
+reads and retains the HSI1 and CP memory resources. Its RAM test passed USB
+startup. HSI1 is active, both SPI clocks resolve, and both named CP memory
+masks are 15. Phosh, protected audio, CPU protection, charge policy, GNSS,
+and RTC checks pass. No service failed after desktop recovery.
+
+The kernel GPIO registration path reads each GPIO direction when a driver
+provides that callback. Removing the new modem direction reads restored USB.
+No kernel 6 panic record was available, so the exact blocked read is not proved.
+
+The first manual PCIe probe on kernel release 7 failed before CP power.
+Its configuration address and memory window are outside the SoC bus range.
+Kernel release 8 moves the controller below the root bus, as the tested
+Wi-Fi controller does. Its RAM and CP boot tests remain open.
+
+The new native nodes also changed Device Tree phandle numbers. The previous
+display overlay used fixed numbers and failed its startup comparison. Runtime
+`1.0-6` and runtime modules `1.0-2` use checked exported symbols for display
+and GPU references. Their signed COPR builds are
+[11601406](https://copr.fedorainfracloud.org/coprs/build/11601406) and
+[11601404](https://copr.fedorainfracloud.org/coprs/build/11601404).
+The symbolic templates match the live tree, native display and GPU checks
+pass, and the desktop runs on kernel release 7.
+
+Keep modem startup manual until CP boot and communication pass.
