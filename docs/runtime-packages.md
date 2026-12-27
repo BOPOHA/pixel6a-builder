@@ -51,7 +51,9 @@ Publish boot support `1.0-2`, runtime `1.0-4`, Phosh GDK `3.24.52-5`, and
 GStreamer `1.28.10-3` in COPR before building these images.
 Then run `make -B build`. The minimum versions prevent a build with missing
 hardware settings. Kernel and driver package versions are unchanged.
-These source changes still need COPR builds and phone tests.
+Runtime release 4 passed COPR build
+[11600767](https://copr.fedorainfracloud.org/coprs/build/11600767).
+Its signed RPM passed installation and the normal reboot test on the phone.
 
 Runtime release 4 enables `pixel6a-gnss-check.service`. The service checks
 the running kernel build ID before GPIO access. It checks MCU wake and one

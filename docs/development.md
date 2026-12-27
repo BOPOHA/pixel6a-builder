@@ -230,9 +230,13 @@ kernel. It changes only the success bit in the checked Pixel `devinfo`
 record. It verifies the full record and restores the read-only state.
 All three image writes and a normal reboot passed on 25 December 2026.
 First-boot relabeling finished. Slot `a` stayed confirmed after reboot.
-The current runtime build is
-[COPR build 11597955](https://copr.fedorainfracloud.org/coprs/build/11597955/).
-The device results above apply to the earlier runtime release.
+Runtime `1.0-4` adds the GNSS startup check. Its
+[COPR build 11600767](https://copr.fedorainfracloud.org/coprs/build/11600767)
+passed. With kernel release 4 installed in `boot_a`, the check passed at
+startup and after a normal reboot. No system services failed. The check
+restores power and GPIO state and removes its test modules. GNSS firmware
+startup and a satellite fix remain open. The older device results above
+apply to the earlier runtime release.
 The retained stock vendor image must contain all nine required files.
 The current extractor supports an ext vendor filesystem and validated
 linear AOSP partition metadata. See [runtime packages](runtime-packages.md)

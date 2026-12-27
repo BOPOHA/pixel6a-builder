@@ -58,7 +58,7 @@ protection services stayed active. This did not enable camera capture.
 | `pixel6a-rtc` | `7.3.0-1.fc45` | Snapshots are valid. The stock read latch gives advancing seconds. A read without the latch returns a stale sample. | RTC class, boot time, time setting, alarms, and backup power. |
 | `pixel6a-camera` | `7.3.0-1.fc45` | The stock PMIC sequence passed. The matrix reads zero. Outputs return to zero and direction mask 63. CIS clocks read 24.576 MHz. Requests for 24 MHz and 19.2 MHz both round to 12.288 MHz. | Correct sensor clocks, supplies, CSI, ISP, and capture. |
 | `pixel6a-vibration` | `7.3.0-8.fc45` | Manual vibration passed. The user felt the repeated 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. | Normal startup, desktop feedback, full output gain, and suspend. |
-| `pixel6a-gnss` | `7.3.0-5.fc45` | GPIO reads, output readback, supply control, and MCU wake pass. SSI returns a valid empty header with status zero. GPIO and supply restoration and phone health checks pass. | Firmware startup, payload receive, GNSS class, gpsd, and satellite fix. |
+| `pixel6a-gnss` | `7.3.0-5.fc45` | GPIO reads, output readback, supply control, and MCU wake pass. SSI returns a valid empty header with status zero. Runtime release 4 repeats this check at boot. Normal reboot and phone health checks pass. | Firmware startup, payload receive, GNSS class, gpsd, and satellite fix. |
 | `pixel6a-modem` | `7.3.0-1.fc45` | The synthetic SIT codec passes. Controller, CP interface, and endpoint are absent. No link or modem was started. | Controller node, authenticated boot, mailbox, DMA, WWAN, calls, and data. |
 
 The corrected vibration RPM was built in
@@ -225,6 +225,17 @@ policy, and protected audio stayed active. The recovery timer was stopped.
 The manual Device Tree overlay still logs property memory leak warnings
 on removal. No automatic GNSS startup was added. Firmware startup, payload
 receive, the GNSS class, gpsd integration, and a satellite fix remain open.
+
+Runtime `1.0-4.fc45` adds the persistent startup check. COPR build
+[11600767](https://copr.fedorainfracloud.org/coprs/build/11600767) and all
+runtime tests passed. RPM signatures passed on the host and phone.
+The tested kernel release 4 was installed in `boot_a`. Userdata and vendor
+boot were not changed. `pixel6a-gnss-check.service` passed when first
+enabled and ran automatically after a normal reboot. It checks the running
+kernel build ID before GPIO access. It restores GPIO and supply state and
+removes both test modules. SSH, Phosh, CPU protection, charge policy, and
+protected audio started. No system services failed. No recovery timer
+remained. Firmware startup and a satellite fix remain open.
 
 Only file metadata and startup settings were recorded. The temporary
 vendor copy was removed. The super partition remains unchanged. Google uses the BBD
