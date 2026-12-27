@@ -57,8 +57,8 @@ protection services stayed active. This did not enable camera capture.
 | --- | --- | --- | --- |
 | `pixel6a-rtc` | `7.3.0-1.fc45` | Snapshots are valid. The stock read latch gives advancing seconds. A read without the latch returns a stale sample. | RTC class, boot time, time setting, alarms, and backup power. |
 | `pixel6a-camera` | `7.3.0-1.fc45` | The stock PMIC sequence passed. The matrix reads zero. Outputs return to zero and direction mask 63. CIS clocks read 24.576 MHz. Requests for 24 MHz and 19.2 MHz both round to 12.288 MHz. | Correct sensor clocks, supplies, CSI, ISP, and capture. |
-| `pixel6a-vibration` | `7.3.0-2.fc45` | Release 1 blocked on an I2C lock. Release 2 fixes that error. Both repeated probes stop with `EOPNOTSUPP` at the GPIO direction check. No reset or amplifier output started. | Native GPIO direction reads, identification, firmware, protected output, and force feedback. |
-| `pixel6a-gnss` | `7.3.0-1.fc45` | The SPI5 test node loads and unloads. GPIO preflight stops with `EOPNOTSUPP`. Handshake and SSI receive were skipped. | Native GPIO direction reads, handshake, transport, GNSS class, firmware, and satellite fix. |
+| `pixel6a-vibration` | `7.3.0-8.fc45` | Manual vibration passed. The user felt the repeated 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. | Normal startup, desktop feedback, full output gain, and suspend. |
+| `pixel6a-gnss` | `7.3.0-5.fc45` | GPIO reads, output readback, supply control, and MCU wake pass. SSI returns a valid empty header with status zero. GPIO and supply restoration and phone health checks pass. | Firmware startup, payload receive, GNSS class, gpsd, and satellite fix. |
 | `pixel6a-modem` | `7.3.0-1.fc45` | The synthetic SIT codec passes. Controller, CP interface, and endpoint are absent. No link or modem was started. | Controller node, authenticated boot, mailbox, DMA, WWAN, calls, and data. |
 
 The corrected vibration RPM was built in
@@ -68,9 +68,12 @@ reference after the I2C scan releases its lock. The recovery timer
 restarted the phone after the first blocked probe. Shutdown needed extra
 time because that probe was blocked in the kernel.
 
-The native Samsung GPIO driver has input and output direction handlers.
-It has no direction-read handler. Keep the preparation driver checks.
-Add the missing kernel interface before repeating vibration and GNSS.
+Kernel release 1 has Samsung GPIO input and output direction handlers.
+It has no direction-read handler. Kernel release 3 adds direction reads
+for GS101 PERIC banks. Keep the preparation driver checks.
+The corrected kernel reached Fedora in the RAM boot test. Vibration GPIO
+direction and restoration checks passed. The repeated GNSS check reached
+host request on GPA6, where direction reads remain unsupported in release 3.
 
 The stable kernel has RTC class, GNSS class, WWAN, and memoryless force
 feedback support disabled. The RTC preparation module does not set boot
@@ -79,9 +82,154 @@ RPM rejected the newer signature until the system clock was set from the
 host. The signature then passed. No signature check was bypassed.
 Native interfaces need a separate kernel build and device tests.
 
-These preparation results do not prove camera capture, vibration output,
-satellite reception, or modem operation. No automatic startup was added
+The initial preparation results do not prove camera capture, satellite
+reception, or modem operation. The later manual vibration test passed. No automatic startup was added
 for the five test packages.
+
+## Vibration tests
+
+On 27 December 2026, COPR built the corrected kernel and vibration RPMs:
+
+| Package | Version and release | Build |
+| --- | --- | --- |
+| `kernel-pixel6a` | `7.3.0-3.fc45` | [11598885](https://copr.fedorainfracloud.org/coprs/build/11598885) |
+| `pixel6a-vibration` | `7.3.0-8.fc45` | [11600495](https://copr.fedorainfracloud.org/coprs/build/11600495) |
+
+Kernel release 2 failed during GPIO registration. The new direction
+callback read a GSA register that belongs to secure firmware. The saved
+kernel log shows an SError in `samsung_gpio_get_direction` from
+`gpiochip_add_data_with_key`. Release 3 enables the callback only for
+GS101 PERIC banks (`gpp*`). The failed release 2 build was removed from COPR.
+The kernel ABI and configuration remain unchanged.
+
+A kernel RPM upgrade also replaced the module index with an index that
+omitted external modules. This stopped four device services. Running
+`depmod -a` restored module lookup and the services. Release 3 rebuilds
+the index in `%posttrans`. Its device installation passed without manual
+index repair.
+
+Both corrected RPM signatures passed on the host and phone. They are
+installed on the phone. The corrected kernel reached Fedora in RAM. SSH, Phosh, CPU protection,
+charge policy, display, GPU, and protected audio started. The boot-slot
+confirmation service rejected the different kernel in the installed
+`boot_a` image. This is expected during this RAM test. The installed boot
+partition remains unchanged.
+
+The manual extraction tool installed five checked CS40L26 firmware files
+from retained vendor. It kept `super` read-only. No proprietary firmware
+was added to Git, COPR, or builder inputs. The native driver was loaded for the manual test and then unloaded.
+No vibration startup service was added.
+
+The rootless boot build selected exactly kernel release 3. Header version
+4, compressed kernel and initramfs checks, and the AVB hash check passed.
+The later Fastboot RAM boot passed. The phone reached Fedora and Phosh.
+
+The first identification read returned no I2C acknowledgement. The reset
+test stopped because reset was already released. Release 5 asserts reset
+first, keeps the trigger low, and restores either saved reset level.
+Identification then read `0x40a260`, revision `0xa1`, and power control zero.
+Both GPIO directions and output values returned to their saved state.
+
+Native startup first failed during a 4096-byte firmware write. The I2C
+controller has no clock-frequency property, so it uses the 100 kHz default.
+The write needs more than 300 ms. The driver timeout is 100 ms.
+Release 7 limits the firmware writer to 128-byte chunks. The I2C bus
+ignores the earlier regmap configuration limit, so the limit is set in
+`CL_DSP_MAX_WLEN` instead.
+
+Native startup then passed. Stock firmware 7.2.81, the input device, and
+14 RAM waveforms were available. The standard rumble upload, play, stop,
+and erase sequence completed for one 50 ms effect at no more than ten
+percent gain. Firmware heartbeat advanced and vibration state returned
+to idle. No output error was logged. Node removal restored GPIO state.
+Managed IRQ removal then logged power management error -13. The driver
+disabled power management before managed IRQ resources were released.
+Release 8 removes the requested IRQ handlers and regmap IRQ chip first.
+The repeated release 8 test passed without IRQ cleanup errors. A second
+startup and removal test also passed without another output pulse.
+SSH, Phosh, CPU protection, charge policy, and protected audio remained
+active. The separate recovery timer was stopped after those checks.
+
+The user confirmed the repeated 100 ms pulse at no more than ten percent
+gain. Upload, play, stop, erase, and driver removal passed. Heartbeat
+advanced and vibration state returned to idle. GPIO state was restored.
+SSH, Phosh, CPU protection, charge policy, and protected audio stayed active.
+No automatic startup was added. Normal startup, desktop feedback, full
+output gain, and suspend remain untested.
+
+
+## GNSS GPIO and stock interface checks
+
+On 27 December 2026, the repeated GPIO test used kernel release 3.
+PERIC direction reads passed. Host request uses GPA6, which still had no
+get-direction callback. The kernel returned EOPNOTSUPP before the wake
+or receive test. The modules were removed. USI5, I2C5, UART5, and SPI5
+returned to `disabled`. SSH, Phosh, CPU protection, charge policy, and
+protected audio stayed active. The recovery timer was stopped.
+
+Kernel release 4 adds GPA6 to the direction-read scope. GSA stays excluded.
+GNSS release 2 requires that kernel and reports each GPIO direction and
+logical value. Both signed builds passed:
+
+| Package | Version and release | COPR build |
+| --- | --- | --- |
+| `kernel-pixel6a` | `7.3.0-4.fc45` | [11600512](https://copr.fedorainfracloud.org/coprs/build/11600512) |
+| `pixel6a-gnss` | `7.3.0-2.fc45` | [11600513](https://copr.fedorainfracloud.org/coprs/build/11600513) |
+| `pixel6a-gnss` | `7.3.0-4.fc45` | [11600598](https://copr.fedorainfracloud.org/coprs/build/11600598) |
+| `pixel6a-gnss` | `7.3.0-5.fc45` | [11600623](https://copr.fedorainfracloud.org/coprs/build/11600623) |
+
+Their signatures passed on the host and phone. Both RPMs are installed.
+The rootless boot build and image checks passed. Kernel release 4 reached
+Fedora and Phosh in the Fastboot RAM test. Its running build ID matches
+the installed image. The installed boot partition remains unchanged.
+
+All four GPIO direction reads passed. Each line was an input. The logical
+values were `0,1,0,0` for MCU request, standby, MCU response, and host
+request. The wake test returned `ETIMEDOUT`. It restored GPIO state and
+removed both test modules. USI5, I2C5, UART5, and SPI5 returned to
+`disabled`. SSH, Phosh, CPU protection, charge policy, and protected audio
+stayed active. The recovery timer was stopped. SSI receive was skipped.
+
+The stock inventory read retained `vendor_a` from `PARTLABEL=super`.
+It found `gps.xml`, `lhd.conf`, and `scd.conf` under `/etc/gnss`, and the
+Android `lhd`, `gpsd`, and GNSS HAL files under `/bin/hw` and `/lib64/hw`.
+The saved stock Device Tree confirms the GPIO wiring and SPI feedback
+delay one. Stock GPS settings specify a 250 ms delay after standby release.
+Google retries MCU request after each 20 failed response polls. The new
+test RPM includes these settings and checks the driven GPIO values.
+It still uses a bounded wake test and restores GPIO state on error.
+
+Release 4 passed its COPR build and signatures on the host and phone.
+Its repeated read-only GPIO test passed. The wake test
+confirmed output direction and the driven MCU request and standby values.
+It still returned `ETIMEDOUT` after 100 polls and four request retries.
+GPIO restoration, controller removal, and phone health checks passed.
+
+The native GNSS core, RF, and auxiliary supplies are disabled. Their
+configured voltages are 1.2 V, 1.8 V, and 1.8 V. Google's stock Device Tree
+keeps the corresponding S2MPG11 LDO9S, LDO10S, and LDO11S supplies on.
+Release 5 adds manual supply control and saved-state checks. It does not
+change voltage settings or normal startup.
+
+Release 5 passed its signed COPR build. Its signatures passed on the host
+and phone. It is installed. GPIO reads passed. With the three supplies
+enabled, MCU wake passed on the first poll. This confirms that missing
+GNSS power control blocked wake. The separate SSI test also passed its
+handshake and read a header with status zero and length zero. It received
+no payload. No firmware or application command was sent.
+
+The test restored GPIO state and all three supply enable states. The
+supplies returned to disabled. Both modules were removed, and all four
+controller nodes returned to disabled. SSH, Phosh, CPU protection, charge
+policy, and protected audio stayed active. The recovery timer was stopped.
+The manual Device Tree overlay still logs property memory leak warnings
+on removal. No automatic GNSS startup was added. Firmware startup, payload
+receive, the GNSS class, gpsd integration, and a satellite fix remain open.
+
+Only file metadata and startup settings were recorded. The temporary
+vendor copy was removed. The super partition remains unchanged. Google uses the BBD
+transport with Android LHD. These files do not provide a Linux GNSS
+class device. Firmware startup and a satellite fix remain separate work.
 
 ## Suspend tests
 
@@ -110,8 +258,9 @@ before enabling automatic suspend.
 
 None of the five preparation drivers needs only human validation.
 RTC needs its class interface. Camera needs correct clocks and capture
-support. Vibration and GNSS need GPIO direction reads and later native
-interfaces. Modem needs controller nodes and its boot and data paths.
+support. Vibration has a confirmed manual output path. It needs normal
+startup and feedback integration. GNSS needs firmware startup and its
+native interface. Modem needs controller nodes and its boot and data paths.
 
 On 27 December 2026, the user confirmed Bluetooth headset audio.
 The user also confirmed browser microphone input through YouTube voice
