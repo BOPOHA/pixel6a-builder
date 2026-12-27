@@ -101,8 +101,24 @@ builds passed. The kernel and modem tests compile the actual C callbacks.
 Runtime passed all 58 package tests. The rebuilt kernel 12 boot image passed
 its header, AVB, and initramfs module checks. It is 64 MiB and belongs to
 the host user. Kernel 12, modem 13, and runtime 26 passed signed installation
-on the phone. The kernel 12 RAM test remains required. Userdata is also
-being rebuilt. It has not been flashed.
+on the phone. Kernel 12 passed RAM startup. The normal userdata build also
+completed with these packages. The kernel image and UFS modules match
+between the boot and userdata roots. These images have not been flashed.
+
+The kernel 12 USB-connected test caught a late modem wake request and
+refused sleep. The USB-free test entered sleep, then woke after about one
+second from modem IRQ `190`. The user confirmed early screen wake in both
+tests. Both tests reported five UFS power and link error lines. Neither
+test reported modem PCI power errors, Wi-Fi traps, or kernel faults.
+Modem registration and three small Wi-Fi gateway packets passed after
+wake. The root filesystem and protection services remained available.
+
+USB is not the cause of this fault. Dynamic debug showed normal UFS
+clock-gating exits working before system sleep. The failure occurred
+during storage resume after VCC was restored. Kernel 13 adds the GS101
+VCC supply delay. Modem 14 checks pending host wake requests and reserved
+messages before sleep. Local C checks pass. Signed builds and phone tests
+remain required. Keep automatic suspend disabled.
 
 | Power fix | Signed COPR build |
 | --- | --- |
@@ -148,7 +164,7 @@ has not yet confirmed the function. Validation can find further faults.
 
 | Order | Area | Work type | Next step |
 | --- | --- | --- | --- |
-| 1 | System suspend and resume | Fix and test | Modem PCI errors are gone in one cycle. Modem IRQ `190` caused early wake. Kernel 11 still has the UFS fault in RAM. Test the GS101 clock control and modem power-work completion changes. Then repeat longer sleep and physical display wake. Keep automatic suspend disabled. |
+| 1 | System suspend and resume | Fix and test | Kernel 12 still has the UFS resume fault. Modem IRQ `190` causes early wake with or without USB. Test the GS101 VCC supply delay and pending host-request checks. Then repeat longer sleep and physical display wake. Keep automatic suspend disabled. |
 | 2 | Battery and charging | Validate | Check unplugged use, 80% charge stop, 78% charge restart, and temperature limits. |
 | 3 | NFC repeat polling | Fix | Find the timeout cause. Repeat polling, card removal, and read-only data reading without a controller reset. |
 | 4 | RTC | Implement and validate | Add time setting and alarms. Set the boot time policy and test backup retention. |
