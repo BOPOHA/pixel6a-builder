@@ -61,7 +61,7 @@ protection services stayed active. This did not enable camera capture.
 | `pixel6a-camera` | `7.3.0-3.fc45` | The stock PMIC sequence and restoration pass. CIS_CLK0 through CIS_CLK3 report 24.576 MHz. The eight current parent rates cannot give exact 24 MHz, 19.2 MHz, or 26 MHz with the checked divider. Phone health checks pass. | Correct sensor clocks, supplies, sensor identification, CSI, ISP, and capture. |
 | `pixel6a-vibration` | `7.3.0-8.fc45` | Manual vibration passed. The user felt the repeated 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. | Normal startup, desktop feedback, full output gain, and suspend. |
 | `pixel6a-gnss` | `7.3.0-5.fc45` | GPIO reads, output readback, supply control, and MCU wake pass. SSI returns a valid empty header with status zero. Runtime release 4 repeats this check at boot. Normal reboot and phone health checks pass. | Firmware startup, payload receive, GNSS class, gpsd, and satellite fix. |
-| `pixel6a-modem` | `7.3.0-4.fc45` | Signed CP interface port builds. Native SPI9 startup and its boot client pass on kernel release 5. No CP firmware boot passed yet. | HSI1, PCIe channel 0, CP boot, real SIT communication, SIM, calls, and mobile data. |
+| `pixel6a-modem` | `7.3.0-7.fc45` | Kernel 8 RAM tests pass HSI1, SPI9, PCIe, CP power, all firmware download stages, CP normal boot, and real SIT responses. ModemManager detects and enables the modem. SIM presence passes. Startup remains manual. | SIM file decoding, carrier selection, network registration, mobile data, calls, and SMS. |
 
 The corrected vibration RPM was built in
 [COPR build 11598624](https://copr.fedorainfracloud.org/coprs/build/11598624).
@@ -600,8 +600,27 @@ The signed kernel 5 RPM was restored before recovery.
 Modem release 7 restricts the probe to the modem endpoint on domain 1.
 It keeps the BAR address and size assigned by Linux. It also uses the
 explicit per-CPU receive workqueue flag required by Linux 7.3.
-Local checks pass. The corrected hardware test remains open.
-No complete CP firmware boot, SIM registration, or mobile data test passed.
+Local checks and the repeated signed release 7 test passed. The CP endpoint bound at
+`0001:01:00.0`. All seven firmware download stages and their responses passed.
+The CP changed from `BOOTING` to `ONLINE`. Baseband and SIM status queries
+returned real successful responses. The boot port remains open. The test
+client closes the SIT port so the modem control service can own it.
+
+The full SIT ModemManager test detects and enables one modem. Radio power
+and automatic network selection requests pass. The SIM is present and its
+header reports the ready state. It has not registered on a network.
+
+The S5123 SIM card response omits one final padding byte. The SDK expected
+143 bytes for one application; the phone returned 142. The signed
+`libsamsung-sit-0.1.0-2.fc45` RPM accepts both formats. Its regression tests
+and live SIM status test pass. The SDK also expected a USIM TLV file record.
+S5123 returns the standard flat 15-byte record. The metadata read for EF_IMSI
+returned status `9000`, file size 9, and transparent structure. Library release
+3 adds this format with file and record size checks. Its live file-read and
+carrier tests remain open.
+
+Stock modem inputs and carrier files remain read-only. Private state stays
+on the phone. No subscriber data, calibration, firmware, or SSH key is in Git.
 
 The new native nodes also changed Device Tree phandle numbers. The previous
 display overlay used fixed numbers and failed its startup comparison. Runtime
