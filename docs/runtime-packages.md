@@ -1,8 +1,8 @@
 # Pixel 6a runtime packages
 
 Current versions are `7.3.0` for the kernel and external drivers,
-`1.0-2.fc45` for boot support, and `1.0-5.fc45` for runtime. Runtime modules use
-`1.0-1.fc45`. The exact kernel ABI is
+`1.0-2.fc45` for boot support, and `1.0-7.fc45` for runtime. Runtime modules use
+`1.0-2.fc45`. Kernel release 8 is required for modem startup. The exact kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. Historical release numbers below record
 earlier phone tests. They do not describe tests of the new RPMs.
 
@@ -13,17 +13,20 @@ The image build does not use the private Python exporter or old modules.
 | Package | Function |
 | --- | --- |
 | `pixel6a-boot-support >= 1.0-2` | Initramfs USB networking, SSH diagnostics, root checks, and firmware loading rules. |
-| `pixel6a-runtime >= 1.0-5` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS startup checks, and the read-only RTC interface. |
+| `pixel6a-runtime >= 1.0-7` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, and modem startup. |
+| `pixel6a-modem >= 7.3.0-8` | S5123 kernel ports, stock input reader, and firmware boot client. |
+| `pixel6a-modem-daemon` | RFS, GEMS, radio extension, and GIPC file services. |
+| `pixel6a-modem-tools` and `libsamsung-sit >= 0.1.0-3` | SIT ModemManager and the tested SIM decoder. |
 | `pixel6a-rtc >= 7.3.0-2` | The tested S2MPG10 read-only RTC class. Kernel release 5 or later is required. |
 | `pixel6a-gnss >= 7.3.0-5` | GPIO and supply control, MCU wake, and one bounded SSI header check. Firmware startup and satellite reception remain open. |
-| `pixel6a-runtime-modules >= 1.0-1` | Seven source-built helper modules, checked Device Tree sources, and the GPU shader check. |
+| `pixel6a-runtime-modules >= 1.0-2` | Seven source-built helper modules, checked Device Tree sources, and the GPU shader check. |
 | `pixel6a-mfc` | GS101 H.264 decoder and startup service. |
 | `pixel6a-gstreamer-v4l2 >= 1.28.10-3` | Video Player launcher and GStreamer 1.28.10 seek fix. |
 | `pixel6a-phosh-gdk >= 3.24.52-5` | Phosh GDK settings for the tested kernel and GTK version. |
 
 ## Configuration ownership
 
-Runtime `1.0-5` owns the ALSA profiles, WirePlumber rules, audio defaults,
+Runtime `1.0-7` owns the ALSA profiles, WirePlumber rules, audio defaults,
 Wi-Fi interface names, display and touch module settings, ALSA restore
 masks, and the greetd hardware ordering settings. Defaults are installed
 under `/usr/lib/` and `/usr/share/`. ALSA masks are installed under `/etc/`
@@ -33,7 +36,7 @@ The runtime requires boot support `1.0-2`, the H.264 decoder, Phosh GDK,
 and the audio stack. Its preset includes the decoder. The builder gets the
 installed Pixel 6a unit names and applies their RPM presets with
 `systemctl --root=... preset UNIT...`. It enables greetd, NetworkManager,
-SSH, and the system clock service as image choices.
+SSH, ModemManager, and the system clock service as image choices.
 
 Boot support generates the root modprobe blacklist and the initramfs
 driver exclusions from one `firmware-modules.conf` source. Both stages
@@ -48,10 +51,10 @@ is user `pixel6a`, UID 1000. The builder reads this file before user creation
 and generates greetd automatic login from `userdata/greetd.toml.in`.
 The image root marker is still required.
 
-Publish boot support `1.0-2`, runtime `1.0-5`, Phosh GDK `3.24.52-5`, and
+Publish boot support `1.0-2`, runtime `1.0-7`, Phosh GDK `3.24.52-5`, and
 GStreamer `1.28.10-3` in COPR before building these images.
 Then run `make -B build`. The minimum versions prevent a build with missing
-hardware settings. Kernel and driver package versions are unchanged.
+hardware settings. The kernel and modem must use release 8 or later.
 Runtime release 4 passed COPR build
 [11600767](https://copr.fedorainfracloud.org/coprs/build/11600767).
 Its signed RPM passed installation and the normal reboot test on the phone.
@@ -75,6 +78,22 @@ RPM upgrade of an existing image, first check the old `/etc/` modprobe,
 modules-load, Wi-Fi link, WirePlumber, and greetd files. Remove old builder
 copies only if they contain no user changes. These files can override the
 new RPM defaults. Keep the packaged ALSA masks.
+
+## Modem startup
+
+Runtime release 7 owns the modem setup service, file service, boot service,
+udev rules, and SIT ModemManager override. The file ports must be open before
+the CP boots. The boot client reports readiness after successful firmware
+and SIT checks. It keeps the boot port open and releases the SIT port.
+
+The phone reads stock modem inputs and `vendor` without writes. It caches
+carrier files under `/var/lib/pixel6a/modem/stock`. Private NV changes stay
+under `/var/lib/pixel6a/modem/state`. Fresh boot inputs use
+`/run/pixel6a-modem`. No firmware or device identity is in Git or COPR.
+
+SIM identity reads, carrier selection, and roaming registration passed.
+Mobile data, calls, and SMS remain unqualified. No mobile data profile is
+created. Keep mobile data disabled until the owner selects a SIM for tests.
 
 ## Session and media settings
 

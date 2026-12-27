@@ -11,8 +11,8 @@ prepare_root "$@"
 
 # The driver dependencies select the matching Pixel 6a kernel.
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
-    "${KERNEL_PACKAGE:-kernel-pixel6a >= 7.3.0-5}" \
-    'pixel6a-runtime >= 1.0-5' \
+    "${KERNEL_PACKAGE:-kernel-pixel6a >= 7.3.0-8}" \
+    'pixel6a-runtime >= 1.0-7' \
     'pixel6a-gstreamer-v4l2 >= 1.28.10-3' \
     selinux-policy-targeted \
     wpa_supplicant \
@@ -65,7 +65,7 @@ done
 (( ${#pixel6a_units[@]} > 0 )) || die 'No Pixel 6a systemd units are installed.'
 systemctl --root="$root" preset "${pixel6a_units[@]}"
 systemctl --root="$root" --force enable \
-    greetd.service NetworkManager.service sshd.service chronyd.service
+    greetd.service NetworkManager.service ModemManager.service sshd.service chronyd.service
 printf 'PARTLABEL=userdata / ext4 defaults,x-systemd.growfs 0 1\n' > "$root/etc/fstab"
 chmod 0644 "$root/etc/fstab"
 

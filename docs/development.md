@@ -127,10 +127,10 @@ select boot support, the audio stack, the decoder, and Phosh GDK. Boot does not 
 userdata as an input.
 
 `KERNEL_PACKAGE` selects the kernel package for both builders. Its default
-is `kernel-pixel6a`. To use a fixed COPR release, set a full package name:
+is `kernel-pixel6a >= 7.3.0-8`. To use a fixed COPR release, set a full package name:
 
 ```sh
-make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-5.fc45.aarch64
+make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-8.fc45.aarch64
 ```
 
 Use a kernel release supported by the runtime driver packages. A new boot
@@ -173,13 +173,13 @@ The boot image uses the kernel from the COPR package.
 
 The current COPR kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
 Kernel and driver RPMs use version `7.3.0`. Boot support uses `1.0-2.fc45`.
-Runtime uses `1.0-5.fc45`. Runtime modules use `1.0-1.fc45`.
+Runtime uses `1.0-7.fc45`. Runtime modules use `1.0-2.fc45`.
 Driver names have no kernel generation suffix.
 After this update, run `make -B build`. Build boot and userdata together
 so their kernel modules match. Existing image targets
 do not rebuild when package versions change.
 
-The image installs `pixel6a-runtime >= 1.0-5`. Its dependencies include
+The image installs `pixel6a-runtime >= 1.0-7`. Its dependencies include
 `pixel6a-boot-support >= 1.0-2` and the signed driver packages.
 The runtime supplies protected battery, CPU, audio, radio, display, and
 GPU startup. It also supplies NFC, camera GPIO, media keys, and display
@@ -187,6 +187,11 @@ wake helpers. Its source-built helper modules require the exact kernel ABI.
 Runtime release 5 also starts the tested read-only RTC interface. It
 requires kernel release 5 and RTC release 2. It keeps `/dev/rtc0` available.
 System clock policy, hardware time setting, and alarms remain separate work.
+Runtime release 7 starts the modem on kernel release 8. It prepares stock
+inputs, starts the file service, boots the CP, and starts SIT ModemManager.
+Carrier files and private NV state stay on the phone. Stock partitions stay
+read-only. The image creates no mobile data profile. Data, calls, and SMS
+remain unqualified.
 The MFC and GStreamer packages supply H.264 decoding and a Video Player
 seek fix. The builder applies the RPM service presets.
 Hardware configuration is owned by COPR. See
