@@ -58,7 +58,7 @@ protection services stayed active. This did not enable camera capture.
 | Package | Version and release | Device result | Remaining function |
 | --- | --- | --- | --- |
 | `pixel6a-rtc` | `7.3.0-2.fc45` | Snapshots, read latch, and two manual class tests pass on kernel release 5. Runtime release 5 starts the read-only class after normal reboot. Sysfs and ioctls agree. Phone health checks pass. | Boot time policy, time setting, alarms, and backup power. |
-| `pixel6a-camera` | `7.3.0-1.fc45` | The stock PMIC sequence passed. The matrix reads zero. Outputs return to zero and direction mask 63. CIS clocks read 24.576 MHz. Requests for 24 MHz and 19.2 MHz both round to 12.288 MHz. | Correct sensor clocks, supplies, CSI, ISP, and capture. |
+| `pixel6a-camera` | `7.3.0-3.fc45` | The stock PMIC sequence and restoration pass. CIS_CLK0 through CIS_CLK3 report 24.576 MHz. The eight current parent rates cannot give exact 24 MHz, 19.2 MHz, or 26 MHz with the checked divider. Phone health checks pass. | Correct sensor clocks, supplies, sensor identification, CSI, ISP, and capture. |
 | `pixel6a-vibration` | `7.3.0-8.fc45` | Manual vibration passed. The user felt the repeated 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. | Normal startup, desktop feedback, full output gain, and suspend. |
 | `pixel6a-gnss` | `7.3.0-5.fc45` | GPIO reads, output readback, supply control, and MCU wake pass. SSI returns a valid empty header with status zero. Runtime release 4 repeats this check at boot. Normal reboot and phone health checks pass. | Firmware startup, payload receive, GNSS class, gpsd, and satellite fix. |
 | `pixel6a-modem` | `7.3.0-1.fc45` | The synthetic SIT codec passes. Controller, CP interface, and endpoint are absent. No link or modem was started. | Controller node, authenticated boot, mailbox, DMA, WWAN, calls, and data. |
@@ -311,6 +311,45 @@ failed. No recovery timer remained. The RTC module stays loaded at idle.
 The service does not set the system clock, hardware time, or alarms.
 Automatic kernel clock reads and writes remain disabled. Boot time policy,
 time setting, alarms, and backup power remain open.
+A repeated service start also passed with the existing module loaded.
+
+## Camera clock and PMIC checks
+
+Camera `7.3.0-3.fc45` passed signed COPR build
+[11600906](https://copr.fedorainfracloud.org/coprs/build/11600906).
+Both modules compiled and linked with Clang and `W=1` against kernel
+release 5. RPM signatures passed on the host and phone. The RPM was
+installed separately. The image builder does not include this manual test
+package. Each test used an independent 180-second recovery timer.
+
+The pinned stock Bluejay Device Tree selects these sensor clocks:
+
+| Sensor | Output | Required rate | Reported current rate |
+| --- | --- | --- | --- |
+| Rear IMX363 | CIS_CLK3 | 26 MHz | 24.576 MHz |
+| Rear IMX386 | CIS_CLK0 | 24 MHz | 24.576 MHz |
+| Front IMX355 | CIS_CLK1 | 24 MHz | 24.576 MHz |
+
+The read-only audit covers CIS_CLK0 through CIS_CLK3. All select `oscclk`
+at 24.576 MHz. Requests for 24 MHz and 19.2 MHz round to 12.288 MHz.
+A 26 MHz request rounds to 24.576 MHz. Each mux has eight parents, and
+the checked divider range is 1 through 32. All three exact-rate parent
+masks are zero for every output. These are kernel clock readings. They
+do not prove physical pin output. No clock parent, divider, gate, PLL,
+sensor reset, or sensor supply was changed.
+
+The separate stock PMIC test passed. Its matrix read zero. All GPIO outputs
+returned to zero, and direction returned to 63. Both modules were removed.
+No kernel warning or fault appeared during the tests. Phosh, protected
+audio, CPU protection, charge policy, GNSS, and persistent RTC checks
+passed. No system services failed. No recovery timer remained.
+
+Camera capture remains blocked by sensor clock rates and the unfinished
+sensor supply and pipeline support. Changing only the mux cannot give the exact
+rates from these current parents. The spare PLL is shared with memory and
+CORE paths. Its reported rate is 2.39616 GHz on this image. Do not change it
+from a camera helper. Clock and firmware ownership must be checked first.
+Sensor power, identification, CSI, ISP, and capture remain separate stages.
 
 ## Suspend tests
 
