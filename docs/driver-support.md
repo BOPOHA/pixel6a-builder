@@ -44,9 +44,10 @@ No SSH public key was committed.
 
 ## New driver preparation tests
 
-Five signed test RPMs were installed separately on the phone.
-The builder does not include them in userdata. They have no startup
-services. Each stage used a separate 180-second recovery timer.
+Five signed test RPMs were first installed separately on the phone.
+Runtime release 4 now requires GNSS for its bounded startup check.
+The other four packages remain manual. Each stage used a separate
+180-second recovery timer.
 SSH, Phosh, and the protection services passed after each completed stage.
 All manual test modules were unloaded after the tests.
 The user then requested another camera module load. Both camera test
@@ -55,7 +56,7 @@ protection services stayed active. This did not enable camera capture.
 
 | Package | Version and release | Device result | Remaining function |
 | --- | --- | --- | --- |
-| `pixel6a-rtc` | `7.3.0-1.fc45` | Snapshots are valid. The stock read latch gives advancing seconds. A read without the latch returns a stale sample. | RTC class, boot time, time setting, alarms, and backup power. |
+| `pixel6a-rtc` | `7.3.0-2.fc45` | Snapshots and read latch pass. Two manual RTC class tests pass on RAM kernel release 5. Sysfs and read-only ioctls agree. Module removal and phone health checks pass. | Boot time policy, time setting, alarms, backup power, and automatic startup. |
 | `pixel6a-camera` | `7.3.0-1.fc45` | The stock PMIC sequence passed. The matrix reads zero. Outputs return to zero and direction mask 63. CIS clocks read 24.576 MHz. Requests for 24 MHz and 19.2 MHz both round to 12.288 MHz. | Correct sensor clocks, supplies, CSI, ISP, and capture. |
 | `pixel6a-vibration` | `7.3.0-8.fc45` | Manual vibration passed. The user felt the repeated 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. | Normal startup, desktop feedback, full output gain, and suspend. |
 | `pixel6a-gnss` | `7.3.0-5.fc45` | GPIO reads, output readback, supply control, and MCU wake pass. SSI returns a valid empty header with status zero. Runtime release 4 repeats this check at boot. Normal reboot and phone health checks pass. | Firmware startup, payload receive, GNSS class, gpsd, and satellite fix. |
@@ -75,8 +76,9 @@ The corrected kernel reached Fedora in the RAM boot test. Vibration GPIO
 direction and restoration checks passed. The repeated GNSS check reached
 host request on GPA6, where direction reads remain unsupported in release 3.
 
-The stable kernel has RTC class, GNSS class, WWAN, and memoryless force
-feedback support disabled. The RTC preparation module does not set boot
+The initial kernel has RTC class, GNSS class, WWAN, and memoryless force
+feedback support disabled. Release 5 enables the RTC class for manual
+read-only tests. The RTC preparation module does not set boot
 time. After recovery, the system clock returned to the image build time.
 RPM rejected the newer signature until the system clock was set from the
 host. The signature then passed. No signature check was bypassed.
@@ -242,7 +244,7 @@ vendor copy was removed. The super partition remains unchanged. Google uses the 
 transport with Android LHD. These files do not provide a Linux GNSS
 class device. Firmware startup and a satellite fix remain separate work.
 
-## RTC class preparation
+## RTC class tests
 
 The repeated RTC latch test passed on 27 December 2026. Control was binary
 24-hour mode. Both samples were valid, and seconds advanced. The reported
@@ -263,12 +265,30 @@ The separate child device owns its RTC class resources. It supports only
 time reads. Time setting, alarms, reset controls, and startup remain open.
 
 The rootless RTC boot build and image checks passed. The image is
-`build/rtc/boot-kernel5.img`. The RAM boot and class device tests wait for
-Fastboot readiness. The installed `boot_a` still contains the tested
-kernel release 4. The installed kernel and RTC RPMs were restored to
-releases 4 and 1 while waiting. Normal boot and the persistent GNSS check
-keep their tested package versions. Install the test RPMs after the RAM
-kernel starts, before the RTC class tests.
+`build/rtc/boot-kernel5.img`. Fastboot RAM boot reached Fedora. The signed
+test RPMs were installed after boot. The running kernel build ID matched
+the installed kernel. GNSS, Phosh, and protection service checks passed.
+The boot-slot confirmation service rejected the unchanged `boot_a` image.
+This is expected during the RAM test.
+
+The release 2 snapshot test passed. Two separate class load, read, and
+remove tests also passed. `/dev/rtc0` and sysfs reported valid UTC time.
+Repeated `RTC_RD_TIME` ioctls advanced by one second and agreed with sysfs.
+No alarm attribute was present. Each removal removed the class device and
+device node. No kernel warning or fault appeared during these tests.
+Phosh and protection checks passed after each test. Recovery timers were
+stopped after cleanup. No time or alarm setting was tested.
+
+The installed `boot_a` still contains kernel release 4. After the RAM
+tests, the installed kernel and RTC RPMs were restored to releases 4 and 1.
+The normal boot keeps its tested package versions. No RTC startup policy
+was added. The signed release 2 RPM and RAM image remain available for the
+next RTC stage.
+
+The return to normal boot passed. The kernel build ID matched the installed
+image. GNSS startup ran automatically and passed. Phosh, protected audio,
+CPU protection, and charge policy were active. No system services failed.
+No RTC class device, test module, or recovery timer remained.
 
 ## Suspend tests
 
@@ -296,7 +316,8 @@ before enabling automatic suspend.
 ## Physical validation
 
 None of the five preparation drivers needs only human validation.
-RTC needs its class interface. Camera needs correct clocks and capture
+RTC needs a boot time policy and the remaining time and alarm tests.
+Camera needs correct clocks and capture
 support. Vibration has a confirmed manual output path. It needs normal
 startup and feedback integration. GNSS needs firmware startup and its
 native interface. Modem needs controller nodes and its boot and data paths.
