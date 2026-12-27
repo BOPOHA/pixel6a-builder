@@ -61,7 +61,7 @@ protection services stayed active. This did not enable camera capture.
 | `pixel6a-camera` | `7.3.0-3.fc45` | The stock PMIC sequence and restoration pass. CIS_CLK0 through CIS_CLK3 report 24.576 MHz. The eight current parent rates cannot give exact 24 MHz, 19.2 MHz, or 26 MHz with the checked divider. Phone health checks pass. | Correct sensor clocks, supplies, sensor identification, CSI, ISP, and capture. |
 | `pixel6a-vibration` | `7.3.0-8.fc45` | Manual vibration passed. The user felt the repeated 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. | Normal startup, desktop feedback, full output gain, and suspend. |
 | `pixel6a-gnss` | `7.3.0-5.fc45` | GPIO reads, output readback, supply control, and MCU wake pass. SSI returns a valid empty header with status zero. Runtime release 4 repeats this check at boot. Normal reboot and phone health checks pass. | Firmware startup, payload receive, GNSS class, gpsd, and satellite fix. |
-| `pixel6a-modem` | `7.3.0-1.fc45` | The synthetic SIT codec passes. Controller, CP interface, and endpoint are absent. No link or modem was started. | Controller node, authenticated boot, mailbox, DMA, WWAN, calls, and data. |
+| `pixel6a-modem` | `7.3.0-2.fc45` | Read-only resource tests pass twice. Both SPI9 clock handles resolve. All four CP physical reservations are retained. The controller, HSI1 provider, and CP interface are absent. | Native kernel resources, SPI9 activation, authenticated boot, mailbox, DMA, WWAN, calls, and data. |
 
 The corrected vibration RPM was built in
 [COPR build 11598624](https://copr.fedorainfracloud.org/coprs/build/11598624).
@@ -350,6 +350,50 @@ rates from these current parents. The spare PLL is shared with memory and
 CORE paths. Its reported rate is 2.39616 GHz on this image. Do not change it
 from a camera helper. Clock and firmware ownership must be checked first.
 Sensor power, identification, CSI, ISP, and capture remain separate stages.
+
+## Modem resource checks
+
+Modem `7.3.0-2.fc45` passed signed COPR build
+[11601022](https://copr.fedorainfracloud.org/coprs/build/11601022).
+The module compiled and linked with Clang and `W=1` against the exact
+stable kernel ABI. The offline SIT vectors and buffer limits passed.
+RPM signatures passed on the host and phone. The RPM was installed
+separately. Two manual load, check, and removal tests passed on kernel
+release 5. Each test used an independent 180-second recovery timer.
+
+| Resource | Result |
+| --- | --- |
+| Native SPI9 at `0x10d20000` | Present. The USI parent and SPI controller are disabled. No driver is bound. |
+| SPI9 clock handles | Both resolve. Mask 3, errors `0,0`. No rate read or clock enable was done. |
+| Modem PCIe channel 0 at `0x11920000` | No native controller node or endpoint. |
+| Native HSI1 clock provider | Absent. TOP clock outputs alone do not provide the local HSI1 clocks. |
+| CP interface | No native node. |
+| Four named CP memory regions | No native nodes or early reserved-memory records. Both node masks are zero. |
+| Inherited CP physical reservations | All four are present. Flat reservation mask 15. `/proc/iomem` lists all four ranges as reserved. |
+| Synthetic SIT codec | Passes. No modem data was exchanged. |
+
+The old controller check used an invented compatible string. The new
+check uses the stock channel 0 ELBI address. It does not select the
+working Wi-Fi controller on channel 1. Linux SPI bus numbers are assigned
+at startup. The test identifies stock SPI9 by its native Device Tree path.
+
+The stock-to-native Device Tree handoff already preserves CP physical
+reservations. Keep them when adding native named memory nodes. Missing
+node records do not mean these physical ranges are free. A runtime overlay
+cannot create early reserved-memory records or reserve memory already in use.
+
+The PCI list stayed unchanged. Wi-Fi stayed connected. No kernel warning
+or fault appeared during either test. Phosh, protected audio, CPU protection,
+charge policy, GNSS, persistent RTC, and boot-slot confirmation checks
+passed. No system or user services failed. No recovery timer remained.
+The modem module stayed unloaded. No modem power, reset, PCI configuration,
+firmware, shared-memory data, or mailbox state was written.
+
+The next kernel stage must add and test the native HSI1 clock provider,
+PCIe channel 0 resources, and CP memory nodes. SPI9 activation and cleanup
+need a separate test. Protected CP control, authenticated boot, mailbox,
+DMA queues, WWAN ports, calls, and mobile data remain open. No automatic
+modem startup or image dependency was added.
 
 ## Suspend tests
 
