@@ -61,7 +61,7 @@ protection services stayed active. This did not enable camera capture.
 | `pixel6a-camera` | `7.3.0-3.fc45` | The stock PMIC sequence and restoration pass. CIS_CLK0 through CIS_CLK3 report 24.576 MHz. The eight current parent rates cannot give exact 24 MHz, 19.2 MHz, or 26 MHz with the checked divider. Phone health checks pass. | Correct sensor clocks, supplies, sensor identification, CSI, ISP, and capture. |
 | `pixel6a-vibration` | `7.3.0-8.fc45` | Manual vibration passed. The user felt the repeated 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. | Normal startup, desktop feedback, full output gain, and suspend. |
 | `pixel6a-gnss` | `7.3.0-5.fc45` | GPIO reads, output readback, supply control, and MCU wake pass. SSI returns a valid empty header with status zero. Runtime release 4 repeats this check at boot. Normal reboot and phone health checks pass. | Firmware startup, payload receive, GNSS class, gpsd, and satellite fix. |
-| `pixel6a-modem` | `7.3.0-2.fc45` | Read-only resource tests pass twice. Both SPI9 clock handles resolve. All four CP physical reservations are retained. The controller, HSI1 provider, and CP interface are absent. | Native kernel resources, SPI9 activation, authenticated boot, mailbox, DMA, WWAN, calls, and data. |
+| `pixel6a-modem` | `7.3.0-4.fc45` | Signed CP interface port builds. Native SPI9 startup and its boot client pass on kernel release 5. No CP firmware boot passed yet. | HSI1, PCIe channel 0, CP boot, real SIT communication, SIM, calls, and mobile data. |
 
 The corrected vibration RPM was built in
 [COPR build 11598624](https://copr.fedorainfracloud.org/coprs/build/11598624).
@@ -546,3 +546,32 @@ Record failures and skipped tests.
 The normal image has no hardware test recovery timer.
 Stop each test timer only after SSH, Phosh, and protection checks pass.
 Keep the charge policy timer active during normal use.
+
+## Modem SPI startup
+
+The signed modem `7.3.0-4.fc45` RPM passed COPR build
+[11601345](https://copr.fedorainfracloud.org/coprs/build/11601345).
+The public Google CP interface port compiled and linked for the exact kernel
+ABI. It uses the headers and `Module.symvers` from the PCIe development RPM.
+Seven Python tests check download frames, checksum commands, ioctl sizes,
+SIT reply matching, and private input bounds. The C SIT frame tests also pass.
+These offline tests do not qualify CP firmware boot or mobile data.
+
+The manual SPI-only test passed on kernel release 5. Native SPI9 became
+`spi2`. The `cpboot_spi` driver bound to `spi2.0`. The test did not start
+PCIe or transfer modem firmware. Phosh, protected audio, CPU protection,
+charge policy, RTC, GNSS, and boot-slot checks passed. No service failed.
+A normal reboot removed the overlay and test modules.
+
+The stock input reader passed on the phone. Firmware section checksums and
+private input sizes passed. It reads `modem_a`, `efs`, `persist`, and
+`modem_userdata` without writes. It reads bootloader handover fields on the
+phone. Private inputs stay under `/run/pixel6a-modem` with directory mode
+`0700` and file mode `0600`. No firmware or device identity is in Git or COPR.
+The stock NV sidecar checksum format is not known. No NV checksum result
+is claimed.
+
+Kernel release 6 did not restore USB in its first RAM test. The saved kernel
+was restored. Kernel release 7 removes the new automatic modem GPIO direction
+reads and retains the HSI1 and CP memory resources. Its hardware test remains
+open. Keep modem startup manual until CP boot and communication pass.
