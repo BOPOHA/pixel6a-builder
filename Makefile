@@ -4,7 +4,7 @@
 .NOTPARALLEL:
 .PHONY: build userdata boot vendor vendor-boot check-boot flash clean
 
-KERNEL_PACKAGE ?= kernel-pixel6a >= 7.3.0-11
+KERNEL_PACKAGE ?= kernel-pixel6a >= 7.3.0-12
 BOOT_IMAGE ?= boot.img
 export KERNEL_PACKAGE BOOT_ARGS FASTBOOT_SERIAL
 

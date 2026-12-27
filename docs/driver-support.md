@@ -66,7 +66,12 @@ Android does. It also adds a missing PHY table end entry. The local C checks
 pass. Signed COPR build
 [11602861](https://copr.fedorainfracloud.org/coprs/build/11602861) passed.
 The new boot image passed its header, AVB, and initramfs module checks.
-Device validation remains required. Keep automatic suspend disabled.
+The kernel 11 RAM test passed startup, but it still reported five UFS
+power and link error lines during one suspend cycle. Modem IRQ `190`
+caused early wake. The user confirmed that the screen woke before Power.
+There were no modem PCI power errors, Wi-Fi traps, command timeouts, or
+kernel faults in that cycle. Modem registration and gateway traffic passed
+after wake. Phosh kept the same session. Keep automatic suspend disabled.
 Do not use diagnostic UFS levels as a persistent workaround.
 
 Display release 2 accepts a zero SysMMU control value only in disabled
@@ -74,6 +79,7 @@ identity mode with the expected hardware version. This preserves the
 bootloader state without register writes. Warnings remain active for
 translation clients and inaccessible hardware. Signed build
 [11602906](https://copr.fedorainfracloud.org/coprs/build/11602906) passed its C checks.
+The kernel 11 RAM test reported no SysMMU control errors at startup or wake.
 Runtime `1.0-25` passed all 58 package tests in signed build
 [11602897](https://copr.fedorainfracloud.org/coprs/build/11602897).
 
@@ -84,7 +90,19 @@ The kernel image and UFS module match between both roots. Initramfs contains
 the matching UFS host and PHY modules. Boot is 64 MiB, userdata is 3 GiB,
 and the unchanged vendor boot is 64 MiB. All files belong to the host user.
 These new RPMs are installed on the phone. Its installed boot image remains
-kernel release 10. The kernel 11 RAM test is pending Fastboot access.
+kernel release 10. The phone now runs kernel 11 from RAM. Its UFS sleep
+fault remains open. No userdata flash was done.
+
+Kernel 12 adds the GS101 reference-clock stop control and dynamic Hibern8
+clock records. Modem 13 waits for both power workers and the PCI transition
+lock before completing sleep. The one-second limit and late wake checks
+remain active. Runtime 26 requires these two RPMs. All three signed COPR
+builds passed. The kernel and modem tests compile the actual C callbacks.
+Runtime passed all 58 package tests. The rebuilt kernel 12 boot image passed
+its header, AVB, and initramfs module checks. It is 64 MiB and belongs to
+the host user. Kernel 12, modem 13, and runtime 26 passed signed installation
+on the phone. The kernel 12 RAM test remains required. Userdata is also
+being rebuilt. It has not been flashed.
 
 | Power fix | Signed COPR build |
 | --- | --- |
@@ -94,6 +112,9 @@ kernel release 10. The kernel 11 RAM test is pending Fastboot access.
 | UFS PHY clock order and table bounds, kernel `7.3.0-11` | [11602861](https://copr.fedorainfracloud.org/coprs/build/11602861) |
 | SysMMU identity mode check, display `7.3.0-2` | [11602906](https://copr.fedorainfracloud.org/coprs/build/11602906) |
 | Kernel dependency update, runtime `1.0-25` | [11602897](https://copr.fedorainfracloud.org/coprs/build/11602897) |
+| GS101 reference-clock stop control, kernel `7.3.0-12` | [11602955](https://copr.fedorainfracloud.org/coprs/build/11602955) |
+| Modem power work completion, modem `7.3.0-13` | [11602956](https://copr.fedorainfracloud.org/coprs/build/11602956) |
+| Persistent dependency update, runtime `1.0-26` | [11602958](https://copr.fedorainfracloud.org/coprs/build/11602958) |
 
 ## Supported functions
 
@@ -127,7 +148,7 @@ has not yet confirmed the function. Validation can find further faults.
 
 | Order | Area | Work type | Next step |
 | --- | --- | --- | --- |
-| 1 | System suspend and resume | Fix and test | Modem PCI errors are gone in one cycle. Modem IRQ `190` caused early wake. Test kernel 11 UFS fixes and display release 2 in RAM. Then repeat longer sleep and physical display wake. Keep automatic suspend disabled. |
+| 1 | System suspend and resume | Fix and test | Modem PCI errors are gone in one cycle. Modem IRQ `190` caused early wake. Kernel 11 still has the UFS fault in RAM. Test the GS101 clock control and modem power-work completion changes. Then repeat longer sleep and physical display wake. Keep automatic suspend disabled. |
 | 2 | Battery and charging | Validate | Check unplugged use, 80% charge stop, 78% charge restart, and temperature limits. |
 | 3 | NFC repeat polling | Fix | Find the timeout cause. Repeat polling, card removal, and read-only data reading without a controller reset. |
 | 4 | RTC | Implement and validate | Add time setting and alarms. Set the boot time policy and test backup retention. |

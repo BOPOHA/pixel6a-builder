@@ -1,8 +1,9 @@
 # Pixel 6a runtime packages
 
 Current versions are `7.3.0` for the kernel and external drivers,
-`1.0-2.fc45` for boot support, and `1.0-25.fc45` for runtime. Runtime modules use
-`1.0-2.fc45`. Kernel release 11 is required for the UFS PHY clock fix. The exact kernel ABI is
+`1.0-2.fc45` for boot support, and `1.0-26.fc45` for runtime. Runtime modules use
+`1.0-2.fc45`. Kernel release 12 is required for the GS101 reference-clock
+control. The exact kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. Historical release numbers below record
 earlier phone tests. They do not describe tests of the new RPMs.
 
@@ -13,10 +14,10 @@ The image build does not use the private Python exporter or old modules.
 | Package | Function |
 | --- | --- |
 | `pixel6a-boot-support >= 1.0-2` | Initramfs USB networking, SSH diagnostics, root checks, and firmware loading rules. |
-| `pixel6a-runtime >= 1.0-25` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, modem startup, and call audio routes. |
+| `pixel6a-runtime >= 1.0-26` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, modem startup, and call audio routes. |
 | `pixel6a-aoc >= 7.3.0-3` | AOC services and the native modem receive-volume control. |
 | `pixel6a-amplifiers >= 7.3.0-2` | Protected speaker drivers and native modem call endpoints on the AOC card. |
-| `pixel6a-modem >= 7.3.0-12` | S5123 kernel ports, stock input reader, and firmware boot client. |
+| `pixel6a-modem >= 7.3.0-13` | S5123 kernel ports, stock input reader, and firmware boot client. |
 | `pixel6a-modem-daemon` | RFS, GEMS, radio extension, and GIPC file services. |
 | `pixel6a-modem-tools` and `libsamsung-sit >= 0.1.0-3` | SIT ModemManager and the tested SIM decoder. |
 | `pixel6a-rtc >= 7.3.0-2` | The tested S2MPG10 read-only RTC class. Kernel release 5 or later is required. |
@@ -27,9 +28,10 @@ The image build does not use the private Python exporter or old modules.
 | `pixel6a-gstreamer-v4l2 >= 1.28.10-3` | Video Player launcher and GStreamer 1.28.10 seek fix. |
 | `pixel6a-phosh-gdk >= 3.24.52-5` | Phosh GDK settings for the tested kernel and GTK version. |
 
-Runtime `1.0-25` requires kernel `7.3.0-11`, modem `7.3.0-12`, and
-Wi-Fi `7.3.0-8` or later. These RPMs write Hibern8 PHY settings before clock
-stop, retain PHY state, and hold modem PHY rails. They complete the modem
+Runtime `1.0-26` requires kernel `7.3.0-12`, modem `7.3.0-13`, and
+Wi-Fi `7.3.0-8` or later. These RPMs add the GS101 reference-clock stop
+control, wait for modem power work, retain PHY state, and hold modem PHY
+rails. They complete the modem
 sleep handshake and read real root-port configuration.
 The kernel ABI stays unchanged. Device suspend tests remain required.
 The Wi-Fi driver applies and restores firmware sleep settings through Linux.
@@ -85,12 +87,12 @@ is user `pixel6a`, UID 1000. The builder reads this file before user creation
 and generates greetd automatic login from `userdata/greetd.toml.in`.
 The image root marker is still required.
 
-Publish boot support `1.0-2`, runtime `1.0-25`, Phosh GDK `3.24.52-5`, and
+Publish boot support `1.0-2`, runtime `1.0-26`, Phosh GDK `3.24.52-5`, and
 GStreamer `1.28.10-3` in COPR before building these images.
 Then run `make -B boot userdata` to replace existing boot and userdata
 images. The UFS driver is also in initramfs. Vendor boot needs no rebuild
 for these changes. The minimum versions prevent a build with missing hardware settings. Use
-kernel release 11 or later and modem release 12 or later.
+kernel release 12 or later and modem release 13 or later.
 Runtime release 4 passed COPR build
 [11600767](https://copr.fedorainfracloud.org/coprs/build/11600767).
 Its signed RPM passed installation and the normal reboot test on the phone.

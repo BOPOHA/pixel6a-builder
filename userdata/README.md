@@ -15,7 +15,7 @@ signed RPM packages. It copies `system-config/` into that root. Its fixed
 work path is `build/userdata/`. It does not create boot or vendor images.
 `make` and `make build` select all three image targets.
 
-`pixel6a-runtime >= 1.0-25` supplies hardware settings and service presets.
+`pixel6a-runtime >= 1.0-26` supplies hardware settings and service presets.
 Its dependencies select boot support, the drivers, the audio stack, the
 H.264 decoder, and Phosh GDK. The builder applies the RPM presets.
 `system-config/` contains image and desktop preferences.
@@ -28,7 +28,7 @@ and UID, creates that account, and generates greetd automatic login from
 See [session settings](../docs/runtime-packages.md#session-and-media-settings)
 to select another account before a build.
 
-Publish boot support `1.0-2`, runtime `1.0-25`, Phosh GDK `3.24.52-5`, and
+Publish boot support `1.0-2`, runtime `1.0-26`, Phosh GDK `3.24.52-5`, and
 GStreamer `1.28.10-3` in COPR before this build. The GStreamer RPM supplies
 the Video Player wrapper. The builder installs the app launchers.
 

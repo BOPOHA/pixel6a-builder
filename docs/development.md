@@ -127,10 +127,10 @@ select boot support, the audio stack, the decoder, and Phosh GDK. Boot does not 
 userdata as an input.
 
 `KERNEL_PACKAGE` selects the kernel package for both builders. Its default
-is `kernel-pixel6a >= 7.3.0-11`. To use a fixed COPR release, set a full package name:
+is `kernel-pixel6a >= 7.3.0-12`. To use a fixed COPR release, set a full package name:
 
 ```sh
-make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-11.fc45.aarch64
+make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-12.fc45.aarch64
 ```
 
 Use a kernel release supported by the runtime driver packages. A new boot
@@ -173,13 +173,13 @@ The boot image uses the kernel from the COPR package.
 
 The current COPR kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
 Kernel and driver RPMs use version `7.3.0`. Boot support uses `1.0-2.fc45`.
-Runtime uses `1.0-25.fc45`. Runtime modules use `1.0-2.fc45`.
+Runtime uses `1.0-26.fc45`. Runtime modules use `1.0-2.fc45`.
 Driver names have no kernel generation suffix.
 After this update, run `make -B build`. Build boot and userdata together
 so their kernel modules match. Existing image targets
 do not rebuild when package versions change.
 
-The image installs `pixel6a-runtime >= 1.0-25`. Its dependencies include
+The image installs `pixel6a-runtime >= 1.0-26`. Its dependencies include
 `pixel6a-boot-support >= 1.0-2` and the signed driver packages.
 The runtime supplies protected battery, CPU, audio, radio, display, and
 GPU startup. It also supplies NFC, camera GPIO, media keys, and display
@@ -274,7 +274,7 @@ The UCM speaker path requires the runtime calibration marker.
 ALSA restore services and their udev rule are disabled.
 The enabled runtime services check protection firmware and calibration before speaker output.
 Systemd uses `/usr/lib/clock-epoch` to set the initial minimum clock value.
-Runtime `1.0-25` updates this timestamp after a verified runtime upgrade.
+Runtime `1.0-26` updates this timestamp after a verified runtime upgrade.
 The Wi-Fi RPM verification needs a clock value after its signature time.
 The builder enables SSH and Chrony with the Fedora unit files.
 The Fedora SSH service starts after Fedora mounts the root filesystem.
