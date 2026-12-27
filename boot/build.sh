@@ -12,7 +12,7 @@ done
 work=$repo/build/boot
 prepare_root "$@"
 "${dnf[@]}" --repo="$copr_repo" --best install \
-    "${KERNEL_PACKAGE:-kernel-pixel6a >= 7.3.0-8}" 'pixel6a-boot-support >= 1.0-2' \
+    "${KERNEL_PACKAGE:-kernel-pixel6a >= 7.3.0-11}" 'pixel6a-boot-support >= 1.0-2' \
     policycoreutils
 readelf -h "$root/usr/bin/bash" | grep -Eq 'Machine:[[:space:]]+AArch64' || die 'Use an aarch64 root.'
 

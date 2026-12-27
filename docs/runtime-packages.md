@@ -1,8 +1,8 @@
 # Pixel 6a runtime packages
 
 Current versions are `7.3.0` for the kernel and external drivers,
-`1.0-2.fc45` for boot support, and `1.0-19.fc45` for runtime. Runtime modules use
-`1.0-2.fc45`. Kernel release 8 is required for modem startup. The exact kernel ABI is
+`1.0-2.fc45` for boot support, and `1.0-25.fc45` for runtime. Runtime modules use
+`1.0-2.fc45`. Kernel release 11 is required for the UFS PHY clock fix. The exact kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. Historical release numbers below record
 earlier phone tests. They do not describe tests of the new RPMs.
 
@@ -13,10 +13,10 @@ The image build does not use the private Python exporter or old modules.
 | Package | Function |
 | --- | --- |
 | `pixel6a-boot-support >= 1.0-2` | Initramfs USB networking, SSH diagnostics, root checks, and firmware loading rules. |
-| `pixel6a-runtime >= 1.0-19` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, modem startup, and call audio routes. |
+| `pixel6a-runtime >= 1.0-25` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, modem startup, and call audio routes. |
 | `pixel6a-aoc >= 7.3.0-3` | AOC services and the native modem receive-volume control. |
 | `pixel6a-amplifiers >= 7.3.0-2` | Protected speaker drivers and native modem call endpoints on the AOC card. |
-| `pixel6a-modem >= 7.3.0-10` | S5123 kernel ports, stock input reader, and firmware boot client. |
+| `pixel6a-modem >= 7.3.0-12` | S5123 kernel ports, stock input reader, and firmware boot client. |
 | `pixel6a-modem-daemon` | RFS, GEMS, radio extension, and GIPC file services. |
 | `pixel6a-modem-tools` and `libsamsung-sit >= 0.1.0-3` | SIT ModemManager and the tested SIM decoder. |
 | `pixel6a-rtc >= 7.3.0-2` | The tested S2MPG10 read-only RTC class. Kernel release 5 or later is required. |
@@ -27,13 +27,44 @@ The image build does not use the private Python exporter or old modules.
 | `pixel6a-gstreamer-v4l2 >= 1.28.10-3` | Video Player launcher and GStreamer 1.28.10 seek fix. |
 | `pixel6a-phosh-gdk >= 3.24.52-5` | Phosh GDK settings for the tested kernel and GTK version. |
 
+Runtime `1.0-25` requires kernel `7.3.0-11`, modem `7.3.0-12`, and
+Wi-Fi `7.3.0-8` or later. These RPMs write Hibern8 PHY settings before clock
+stop, retain PHY state, and hold modem PHY rails. They complete the modem
+sleep handshake and read real root-port configuration.
+The kernel ABI stays unchanged. Device suspend tests remain required.
+The Wi-Fi driver applies and restores firmware sleep settings through Linux.
+The display wake helper waits for the user session to thaw.
+The runtime updates the existing `/usr/lib/clock-epoch` timestamp after a verified
+runtime upgrade. This prevents an immediate reboot from using a clock
+value older than the new RPM signature. It does not replace RTC or NTP.
+
 ## Configuration ownership
 
-Runtime `1.0-19` owns the ALSA profiles, WirePlumber rules, audio defaults,
+Runtime `1.0-20` owns the ALSA profiles, WirePlumber rules, audio defaults,
 Wi-Fi interface names, display and touch module settings, ALSA restore
 masks, and the greetd hardware ordering settings. Defaults are installed
 under `/usr/lib/` and `/usr/share/`. ALSA masks are installed under `/etc/`
 before hardware startup. Audio startup checks these masks.
+
+Runtime `1.0-20` also owns `/etc/phoc/phoc.ini` and
+`/etc/dconf/db/local.d/50-pixel6a-hardware`. Display dimensions and
+scale are unchanged. The dconf file enables the tested manual Suspend
+button. Both files preserve user changes during RPM upgrades. RPM
+installation and removal update dconf. Fedora supplies the profile
+`/etc/dconf/profile/user`, which already reads the local database.
+The builder keeps screen lock, idle suspend, and application settings
+in `system-config/etc/dconf/db/local.d/51-pixel6a`. It updates dconf
+after copying those image preferences.
+
+COPR build [11602438](https://copr.fedorainfracloud.org/coprs/build/11602438)
+published runtime `1.0-20` from commit `baebac4`. Its signature and payload
+checks passed with the project signing key. The local RPM build passed
+all 58 runtime tests. RPM upgrade checks preserved unchanged and changed
+display files. All seven dconf defaults kept their previous values.
+The clean image build and slot `a` flash passed on 27 December 2026.
+Automatic startup passed. The user confirmed Phosh, battery percentage,
+Settings, and Wi-Fi networks. See the [current checkpoint](driver-support.md#current-image-test)
+and [fix order](driver-support.md#fix-order).
 
 The runtime requires boot support `1.0-2`, the H.264 decoder, Phosh GDK,
 and the audio stack. Its preset includes the decoder. The builder gets the
@@ -54,10 +85,12 @@ is user `pixel6a`, UID 1000. The builder reads this file before user creation
 and generates greetd automatic login from `userdata/greetd.toml.in`.
 The image root marker is still required.
 
-Publish boot support `1.0-2`, runtime `1.0-19`, Phosh GDK `3.24.52-5`, and
+Publish boot support `1.0-2`, runtime `1.0-25`, Phosh GDK `3.24.52-5`, and
 GStreamer `1.28.10-3` in COPR before building these images.
-Then run `make -B build`. The minimum versions prevent a build with missing
-hardware settings. Use kernel release 8 or later and modem release 10 or later.
+Then run `make -B boot userdata` to replace existing boot and userdata
+images. The UFS driver is also in initramfs. Vendor boot needs no rebuild
+for these changes. The minimum versions prevent a build with missing hardware settings. Use
+kernel release 11 or later and modem release 12 or later.
 Runtime release 4 passed COPR build
 [11600767](https://copr.fedorainfracloud.org/coprs/build/11600767).
 Its signed RPM passed installation and the normal reboot test on the phone.

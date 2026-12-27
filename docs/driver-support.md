@@ -2,6 +2,149 @@
 
 ## Current image test
 
+Checkpoint date: 27 December 2026. The normal `make clean`, `make build`,
+and `make flash` commands passed. All three images were built again and
+flashed to slot `a`. The build used no Make overrides. Image hash checks
+passed. Boot and userdata contained the same kernel image.
+
+The phone started from `PARTLABEL=userdata`. The 3 GiB filesystem grew to
+108.5 GiB. Stock firmware extraction and SELinux relabeling completed.
+SELinux remains permissive. Slot `a` was confirmed. System and user
+service checks showed zero failures. All 29 expected image services were
+enabled. All 15 checked modules matched the kernel ABI and module index.
+The user confirmed Phosh, battery percentage, Settings, and Wi-Fi networks.
+
+| Signed package | Version and release |
+| --- | --- |
+| `kernel-pixel6a` | `7.3.0-8.fc45` |
+| `pixel6a-runtime` | `1.0-20.fc45` |
+| `pixel6a-aoc` | `7.3.0-3.fc45` |
+| `pixel6a-amplifiers` | `7.3.0-2.fc45` |
+| `pixel6a-vibration` | `7.3.0-9.fc45` |
+| `pixel6a-modem` | `7.3.0-10.fc45` |
+| `pixel6a-rtc` | `7.3.0-2.fc45` |
+| `pixel6a-gnss` | `7.3.0-5.fc45` |
+| `pixel6a-boot-support` | `1.0-2.fc45` |
+| `pixel6a-phosh-gdk` | `3.24.52-5.fc45` |
+| `pixel6a-gstreamer-v4l2` | `1.28.10-3.fc45` |
+
+Runtime `1.0-20` passed
+[COPR build 11602438](https://copr.fedorainfracloud.org/coprs/build/11602438).
+The current kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
+
+## Power repair tests
+
+On 27 December 2026, signed kernel `7.3.0-9`, modem `7.3.0-11`,
+Wi-Fi `7.3.0-7`, and runtime `1.0-23` passed installation and RAM boot.
+The running kernel matched the installed image. Modem registration,
+Wi-Fi gateway traffic, display startup, and protection services passed.
+The UFS device reset change alone did not fix resume.
+The modem sleep handshake completed. The initial cycle returned with
+no Wi-Fi trap or command timeout, but UFS and modem PCI power errors
+remained. Later diagnostic UFS levels did not provide a reliable fix.
+The active-link test caused storage access errors. A direct reboot
+restored USB SSH and storage access from the saved boot image.
+
+Kernel release 10 keeps the GS101 PHY state in Hibern8. It also makes
+wake diagnostics available through dynamic debug. Wi-Fi release 8 adds
+normal offline root-port access. Modem release 12 holds the PHY rails
+before CP power-on and releases them after power-off. The earlier port
+never used this rail hold. The signed COPR builds passed.
+
+These four RPMs passed RAM boot, slot `a` flash, and normal startup.
+System and user service checks showed zero failures. Modem registration,
+protected audio, and Wi-Fi gateway traffic passed. One suspend cycle
+reported zero modem PCI power errors. Offline root reads returned real
+register values with the PHY rails held. The modem registered again after
+wake. Link-down and completion-timeout counters stayed zero. Phosh kept
+the same session. Wi-Fi returned without a firmware trap or command timeout.
+
+The first wake interrupt was modem IRQ `190`. The cycle returned before
+the requested long sleep. UFS still reported a Hibern8 exit failure.
+Kernel release 11 moves PHY Hibern8 settings before clock stop, as stock
+Android does. It also adds a missing PHY table end entry. The local C checks
+pass. Signed COPR build
+[11602861](https://copr.fedorainfracloud.org/coprs/build/11602861) passed.
+The new boot image passed its header, AVB, and initramfs module checks.
+Device validation remains required. Keep automatic suspend disabled.
+Do not use diagnostic UFS levels as a persistent workaround.
+
+Display release 2 accepts a zero SysMMU control value only in disabled
+identity mode with the expected hardware version. This preserves the
+bootloader state without register writes. Warnings remain active for
+translation clients and inaccessible hardware. Signed build
+[11602906](https://copr.fedorainfracloud.org/coprs/build/11602906) passed its C checks.
+Runtime `1.0-25` passed all 58 package tests in signed build
+[11602897](https://copr.fedorainfracloud.org/coprs/build/11602897).
+
+The normal `make -B boot` and `make -B userdata` targets rebuilt both
+images with kernel `7.3.0-11`. Userdata also contains runtime `1.0-25`,
+display `7.3.0-2`, modem `7.3.0-12`, and Wi-Fi `7.3.0-8`.
+The kernel image and UFS module match between both roots. Initramfs contains
+the matching UFS host and PHY modules. Boot is 64 MiB, userdata is 3 GiB,
+and the unchanged vendor boot is 64 MiB. All files belong to the host user.
+These new RPMs are installed on the phone. Its installed boot image remains
+kernel release 10. The kernel 11 RAM test is pending Fastboot access.
+
+| Power fix | Signed COPR build |
+| --- | --- |
+| UFS PHY retention and wake diagnostics, kernel `7.3.0-10` | [11602804](https://copr.fedorainfracloud.org/coprs/build/11602804) |
+| Offline modem PCI root access, Wi-Fi `7.3.0-8` | [11602805](https://copr.fedorainfracloud.org/coprs/build/11602805) |
+| Modem PHY rail hold, modem `7.3.0-12` | [11602814](https://copr.fedorainfracloud.org/coprs/build/11602814) |
+| UFS PHY clock order and table bounds, kernel `7.3.0-11` | [11602861](https://copr.fedorainfracloud.org/coprs/build/11602861) |
+| SysMMU identity mode check, display `7.3.0-2` | [11602906](https://copr.fedorainfracloud.org/coprs/build/11602906) |
+| Kernel dependency update, runtime `1.0-25` | [11602897](https://copr.fedorainfracloud.org/coprs/build/11602897) |
+
+## Supported functions
+
+The checkpoint checked automatic startup and the four visible functions.
+Earlier physical tests cover audio, calls, SMS, vibration, Bluetooth, and
+Wi-Fi transfers. The table records both sets of results. The readiness
+applies to the listed function. Other functions remain open.
+
+| Function | Tested support | Remaining work |
+| --- | --- | --- |
+| Boot, storage, and USB | Rootless image build, userdata boot, USB SSH, filesystem growth, relabeling, and slot confirmation pass. | Continue regression checks after kernel changes. |
+| Display, touch, and Settings | Native display and desktop pass. Earlier touch, brightness, and screen wake tests pass. The new image shows Settings. | Repeat display wake during suspend tests. |
+| Wi-Fi | Startup, association, routing, and transfers pass. Release 6 passed three short suspend-to-idle cycles. Release 8 passed one short cycle with modem release 12. Gateway traffic passes. No firmware trap occurred in these tests. | Test longer sleep and physical screen wake after the UFS fix. |
+| Battery and charging | Gauge startup and percentage reporting pass. The charge policy starts automatically. | Test unplugged use, the 80% stop and 78% restart thresholds, and temperature limits. |
+| NFC | Controller startup passes. Earlier target detection and two read-only ISO-DEP card data tests pass. | Find the repeat-poll timeout cause. Test repeated removal, polling, and reading. NDEF and card emulation are untested. |
+| RTC | The read-only RTC class and advancing time reads pass. Startup is automatic. `/dev/rtc0` is present. | Implement time setting, alarms, and boot time policy. Test backup retention. |
+| GPU and CPU | Display and GPU startup pass. Earlier GPU shader checks pass at a fixed clock. CPU protection runs. | Add and test dynamic clocks and power transitions. Keep the tested protection limits. |
+| GNSS | GPIO, MCU wake, and an empty SSI header test pass. The boot check runs, then removes its test modules. | Implement firmware startup, payload reception, the Linux GNSS interface, gpsd support, and a satellite fix. |
+| Camera | Camera GPIO startup passes. Earlier PMIC sequence and clock audit tests pass. | Correct sensor clocks. Add supplies, sensor identification, CSI, ISP, and capture. |
+| Modem, calls, and SMS | Earlier LTE data, SMS sending and reception, and call speech in both directions pass. Earpiece and speaker volume follow the slider. Startup and registration pass on the new image. | Check IMS/VoLTE, 2G data, and long-term operation. The image has no carrier-specific APN profile. |
+| Audio | Speaker playback, volume keys, browser microphone input, and native call audio pass. Protection is active. All 69 AOC services are present. | Test Bluetooth call routing and headset microphone input. |
+| Vibration and ringtone | The user confirmed ringtone and a 100 ms incoming-call vibration. Firmware extraction, motor startup, and feedback integration pass. | Test full vibration gain and suspend. The tested gain limit is ten percent. |
+| Bluetooth | Earlier mouse input and headset media audio pass. Controller startup passes on the new image. | Test headset microphone input, call routing, keyboard input, and coexistence with Wi-Fi. |
+| Video | Earlier H.264 decoding and seeking pass. The decoder and private GStreamer package are included. | Test longer clips and suspend. Other hardware codecs are untested. |
+
+## Fix order
+
+Use this order for the remaining work. **Fix** means a known fault.
+**Implement** means a missing function. **Validate** means that testing
+has not yet confirmed the function. Validation can find further faults.
+
+| Order | Area | Work type | Next step |
+| --- | --- | --- | --- |
+| 1 | System suspend and resume | Fix and test | Modem PCI errors are gone in one cycle. Modem IRQ `190` caused early wake. Test kernel 11 UFS fixes and display release 2 in RAM. Then repeat longer sleep and physical display wake. Keep automatic suspend disabled. |
+| 2 | Battery and charging | Validate | Check unplugged use, 80% charge stop, 78% charge restart, and temperature limits. |
+| 3 | NFC repeat polling | Fix | Find the timeout cause. Repeat polling, card removal, and read-only data reading without a controller reset. |
+| 4 | RTC | Implement and validate | Add time setting and alarms. Set the boot time policy and test backup retention. |
+| 5 | GPU and CPU power control | Implement and validate | Add dynamic clocks and test power transitions with the protection limits active. |
+| 6 | GNSS | Implement | Start firmware, receive payloads, add the Linux GNSS interface and gpsd support, then obtain a satellite fix. |
+| 7 | Camera | Implement | Select correct sensor clocks. Add supplies and identification, then CSI, ISP, and capture. |
+| 8 | Modem carrier functions | Validate | Check IMS/VoLTE, 2G data, and long-term operation. Add support where these tests find a gap. |
+| 9 | Remaining physical tests | Validate | Check Bluetooth headset microphone and calls, keyboard input, full vibration gain, and longer H.264 clips. |
+
+Power transitions also need display, Bluetooth, audio, vibration, and
+modem checks. Keep automatic suspend disabled until repeated Wi-Fi cycles
+pass. Use small cellular tests. Do not run speed tests on the limited SIM.
+Basic call speech, call volume, ringtone, vibration, and SMS are already
+tested. Their regression checks continue during the later stages.
+
+## Earlier image test
+
 Test date: 26 December 2026. The phone was first restored to stock Android.
 Then `make build` built all three images without host root access.
 `make flash` wrote userdata, vendor boot, and boot to slot `a`.
@@ -42,7 +185,7 @@ No SSH public key was committed.
 | NFC | Controller startup, initialization, and target detection passed. Six standalone scans passed after recovery. Two read-only ISO-DEP tests each read a 40-byte card directory response with status `9000`. | The earlier stalled state needs a confirmed cause. Repeat after tag removal. NDEF reading, payments, and card emulation remain untested. |
 | Settings | The desktop package remains installed. | Earlier Settings tests passed. Repeat the remaining panels. |
 
-## New driver preparation tests
+## Earlier driver preparation tests
 
 Five signed test RPMs were first installed separately on the phone.
 Runtime release 4 requires GNSS for its bounded startup check. Release 5
@@ -395,7 +538,65 @@ need a separate test. Protected CP control, authenticated boot, mailbox,
 DMA queues, WWAN ports, calls, and mobile data remain open. No automatic
 modem startup or image dependency was added.
 
-## Suspend tests
+## Wi-Fi suspend work, 27 December 2026
+
+The fresh image uses `pixel6a-wifi-vendor-7.3.0-3.fc45.aarch64`.
+Two USB tests used the configured `freeze` mode and timed reboot recovery.
+
+| Test | Result |
+| --- | --- |
+| First suspend | The system resumed. The driver cleared its saved PCI state flag. Linux reported the saved-state warning and inaccessible root ports. Wi-Fi reconnected. |
+| Second suspend | The modem CP interface rejected `suspend_noirq` with `-EBUSY`. Wi-Fi reconnected afterward. No Wi-Fi wake-lock failure was recorded in these two tests. |
+
+The Wi-Fi source change keeps the GS101 link on during suspend-to-idle.
+It also keeps the saved D0 state flag for Linux sleep callbacks.
+The firmware suspend request and endpoint D3hot state remain active.
+Deep suspend and the modem channel keep their previous behavior.
+Signed Wi-Fi release 5 passed COPR build
+[11602587](https://copr.fedorainfracloud.org/coprs/build/11602587).
+Its exact kernel ABI check and signature check passed.
+The first release 5 suspend cycle passed with the modem enabled.
+Wi-Fi reconnected, and three small gateway packets passed.
+The Wi-Fi saved-state warning and root-port power error were absent.
+The modem root-port and UFS resume errors remained.
+The second release 5 cycle resumed after the user pressed Power.
+System statistics show two returns and no suspend errors. The firmware
+trap and the five-second `excess_pm_period` timeout remain. Wi-Fi
+reconnected, and three small gateway packets passed afterward.
+The display wake helper queried Phosh while `user.slice` was frozen.
+Its three-second D-Bus timeout stopped the helper. It restarted two seconds
+later. The user reported a screen return after five to seven seconds.
+At 20:27:44 UTC, wake began. The session thawed at 20:27:49 UTC.
+The recovery reboot was refused while suspend was still in progress.
+Its diagnostic failure was cleared. It did not reboot the phone.
+No system unit was failed after cleanup. Keep Wi-Fi suspend partial.
+Runtime release 21 requires Wi-Fi release 5. It updates the existing clock
+floor after a verified runtime upgrade. Release 22 keeps this clock fix.
+The builder now requires runtime 22, which requires Wi-Fi release 6.
+Do not mark suspend ready from one successful cycle.
+Release 6 passed signed COPR build
+[11602684](https://copr.fedorainfracloud.org/coprs/build/11602684).
+It replaces the unused Android early-suspend hooks with Linux
+firmware suspend and resume settings. Runtime release 22 waits for session
+thaw before a screen request and retries temporary D-Bus failures.
+Four local wake-helper checks passed. Runtime release 22 passed signed
+COPR build [11602688](https://copr.fedorainfracloud.org/coprs/build/11602688).
+Both signed RPMs installed. A normal reboot passed without a manual clock
+correction. RPM verification, Wi-Fi, Phosh, and ModemManager startup passed.
+No system units failed.
+
+Three release 6 cycles returned after about one, one, and eight seconds.
+All applied and restored the firmware sleep settings. Three small Wi-Fi
+gateway packets passed after each cycle. No cycle reported a firmware
+trap, command timeout, Wi-Fi saved-state warning, or display helper failure.
+Modem wake work was pending during all three returns. This does not identify the first wake interrupt. The third test temporarily
+stopped ModemManager. It was started again after the test. No kernel
+driver was unloaded. All diagnostic recovery timers were stopped.
+These short cycles do not confirm longer sleep or physical screen wake.
+Automatic suspend remains disabled.
+The modem callback and the UFS resume error need separate review.
+
+## Earlier suspend tests
 
 On 26 December 2026, the user ran two manual suspend attempts.
 The configured sleep mode is `freeze`, which uses `s2idle`.
@@ -420,12 +621,12 @@ before enabling automatic suspend.
 
 ## Physical validation
 
-None of the five preparation drivers needs only human validation.
-RTC needs a boot time policy and the remaining time and alarm tests.
-Camera needs correct clocks and capture
-support. Vibration has a confirmed manual output path. It needs normal
-startup and feedback integration. GNSS needs firmware startup and its
-native interface. Modem needs controller nodes and its boot and data paths.
+The current physical test results are in [supported functions](#supported-functions).
+Vibration startup and incoming-call feedback are now automatic and tested.
+Modem startup, LTE data, SMS, and native call audio are tested. RTC has
+an automatic read-only interface. Camera capture and the full GNSS
+interface need implementation. Charging thresholds, Bluetooth headset
+microphone input, and the other tests in [fix order](#fix-order) remain open.
 
 On 27 December 2026, the user confirmed Bluetooth headset audio.
 The user also confirmed browser microphone input through YouTube voice

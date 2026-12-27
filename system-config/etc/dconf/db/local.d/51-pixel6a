@@ -14,4 +14,3 @@ require-unlock=false
 
 [sm/puri/phosh]
 app-filter-mode=@as []
-enable-suspend=true

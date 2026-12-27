@@ -11,8 +11,8 @@ prepare_root "$@"
 
 # The driver dependencies select the matching Pixel 6a kernel.
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
-    "${KERNEL_PACKAGE:-kernel-pixel6a >= 7.3.0-8}" \
-    'pixel6a-runtime >= 1.0-19' \
+    "${KERNEL_PACKAGE:-kernel-pixel6a >= 7.3.0-11}" \
+    'pixel6a-runtime >= 1.0-25' \
     'pixel6a-gstreamer-v4l2 >= 1.28.10-3' \
     selinux-policy-targeted \
     wpa_supplicant \

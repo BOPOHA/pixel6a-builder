@@ -15,17 +15,20 @@ signed RPM packages. It copies `system-config/` into that root. Its fixed
 work path is `build/userdata/`. It does not create boot or vendor images.
 `make` and `make build` select all three image targets.
 
-`pixel6a-runtime >= 1.0-3` supplies hardware settings and service presets.
+`pixel6a-runtime >= 1.0-25` supplies hardware settings and service presets.
 Its dependencies select boot support, the drivers, the audio stack, the
 H.264 decoder, and Phosh GDK. The builder applies the RPM presets.
 `system-config/` contains image and desktop preferences.
+The runtime owns the Phoc display settings and the Phosh Suspend button.
+Fedora supplies the dconf profile. The builder keeps screen lock and idle
+suspend settings. It updates dconf after copying the image preferences.
 The runtime owns `/etc/pixel6a/session.conf`. The builder reads its user name
 and UID, creates that account, and generates greetd automatic login from
 `greetd.toml.in`. The default account is `pixel6a`, UID 1000.
 See [session settings](../docs/runtime-packages.md#session-and-media-settings)
 to select another account before a build.
 
-Publish boot support `1.0-2`, runtime `1.0-3`, Phosh GDK `3.24.52-5`, and
+Publish boot support `1.0-2`, runtime `1.0-25`, Phosh GDK `3.24.52-5`, and
 GStreamer `1.28.10-3` in COPR before this build. The GStreamer RPM supplies
 the Video Player wrapper. The builder installs the app launchers.
 
