@@ -637,3 +637,35 @@ pass, and the desktop runs on kernel release 7.
 CP boot and communication pass. Persistent startup must keep the file service
 ready before CP boot and release the SIT port before ModemManager starts.
 Do not create or enable a mobile data profile for the current SIM.
+
+## Persistent modem startup
+
+Signed modem release 8 passed COPR build
+[11601666](https://copr.fedorainfracloud.org/coprs/build/11601666).
+Signed runtime release 9 passed COPR build
+[11601770](https://copr.fedorainfracloud.org/coprs/build/11601770).
+The builder now requires kernel release 8 and runtime release 9.
+
+The normal kernel 8 boot image was installed in `boot_a` after saving the
+previous image. Size, checksum, kernel, partition label, and write readback
+checks passed. The partition read-only flag was restored. Normal reboot
+passed. Slot `a` is confirmed. Phosh, SSH, protected audio, CPU protection,
+charge policy, RTC, and GNSS startup checks pass. No service failed.
+
+Modem setup creates the bus overlay before the CP interface overlay. It reuses
+attached ports. The file service opens all four ports before firmware boot.
+The boot client reports systemd readiness only after successful firmware and
+SIT checks. The standard ModemManager service uses the private SIT executable.
+All three modem startup services and ModemManager start automatically.
+
+Carrier files use a private persistent cache. RFS NV state can be shorter than
+the full stock boot input. Runtime keeps these files separate. It preserves
+the saved RFS state and uses checked stock inputs for firmware boot. Stock
+partitions remain read-only. Private data stays on the phone.
+
+The replacement SIM passes identity and operator reads, carrier selection,
+and home-network LTE registration. Internet and SMS remain unqualified.
+No speed test was run. Internet checks use a profile with no default route
+and one small modem-bound DNS and HTTPS request. The initial provider database
+selected the old ProMonte APN. The network returned cause 33, requested service
+option not subscribed. Current carrier settings and SMS tests remain in progress.
