@@ -45,8 +45,9 @@ No SSH public key was committed.
 ## New driver preparation tests
 
 Five signed test RPMs were first installed separately on the phone.
-Runtime release 4 now requires GNSS for its bounded startup check.
-The other four packages remain manual. Each stage used a separate
+Runtime release 4 requires GNSS for its bounded startup check. Release 5
+also requires RTC for the read-only class interface. The other three
+packages remain manual. Each stage used a separate
 180-second recovery timer.
 SSH, Phosh, and the protection services passed after each completed stage.
 All manual test modules were unloaded after the tests.
@@ -56,7 +57,7 @@ protection services stayed active. This did not enable camera capture.
 
 | Package | Version and release | Device result | Remaining function |
 | --- | --- | --- | --- |
-| `pixel6a-rtc` | `7.3.0-2.fc45` | Snapshots and read latch pass. Two manual RTC class tests pass on RAM kernel release 5. Sysfs and read-only ioctls agree. Module removal and phone health checks pass. | Boot time policy, time setting, alarms, backup power, and automatic startup. |
+| `pixel6a-rtc` | `7.3.0-2.fc45` | Snapshots, read latch, and two manual class tests pass on kernel release 5. Runtime release 5 starts the read-only class after normal reboot. Sysfs and ioctls agree. Phone health checks pass. | Boot time policy, time setting, alarms, and backup power. |
 | `pixel6a-camera` | `7.3.0-1.fc45` | The stock PMIC sequence passed. The matrix reads zero. Outputs return to zero and direction mask 63. CIS clocks read 24.576 MHz. Requests for 24 MHz and 19.2 MHz both round to 12.288 MHz. | Correct sensor clocks, supplies, CSI, ISP, and capture. |
 | `pixel6a-vibration` | `7.3.0-8.fc45` | Manual vibration passed. The user felt the repeated 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. | Normal startup, desktop feedback, full output gain, and suspend. |
 | `pixel6a-gnss` | `7.3.0-5.fc45` | GPIO reads, output readback, supply control, and MCU wake pass. SSI returns a valid empty header with status zero. Runtime release 4 repeats this check at boot. Normal reboot and phone health checks pass. | Firmware startup, payload receive, GNSS class, gpsd, and satellite fix. |
@@ -289,6 +290,27 @@ The return to normal boot passed. The kernel build ID matched the installed
 image. GNSS startup ran automatically and passed. Phosh, protected audio,
 CPU protection, and charge policy were active. No system services failed.
 No RTC class device, test module, or recovery timer remained.
+
+### Persistent read-only RTC startup
+
+Runtime `1.0-5.fc45` passed signed COPR build
+[11600898](https://copr.fedorainfracloud.org/coprs/build/11600898).
+All 47 local runtime tests passed. The RPM signature passed on the host and
+phone. The image requirements now select runtime release 5, kernel release
+5, and RTC release 2. The runtime owns the service, helper, and preset.
+
+The tested boot image was flashed to `boot_a`. Userdata and vendor boot
+were unchanged. The signed kernel and RTC RPMs were installed. The running
+kernel build ID matched the installed kernel. RTC startup passed with a
+recovery timer. A normal reboot then started the RTC interface automatically.
+`/dev/rtc0` stayed available. Repeated read-only ioctls agreed with sysfs
+and showed advancing UTC time. GNSS startup and boot-slot confirmation
+passed. Phosh and protection services were active. No system services
+failed. No recovery timer remained. The RTC module stays loaded at idle.
+
+The service does not set the system clock, hardware time, or alarms.
+Automatic kernel clock reads and writes remain disabled. Boot time policy,
+time setting, alarms, and backup power remain open.
 
 ## Suspend tests
 
