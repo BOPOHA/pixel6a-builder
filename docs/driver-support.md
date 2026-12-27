@@ -242,6 +242,34 @@ vendor copy was removed. The super partition remains unchanged. Google uses the 
 transport with Android LHD. These files do not provide a Linux GNSS
 class device. Firmware startup and a satellite fix remain separate work.
 
+## RTC class preparation
+
+The repeated RTC latch test passed on 27 December 2026. Control was binary
+24-hour mode. Both samples were valid, and seconds advanced. The reported
+UTC date was current. The module was removed. Phosh and protection checks
+passed, and the recovery timer was stopped.
+
+| Signed package | Version and release | COPR build |
+| --- | --- | --- |
+| `kernel-pixel6a` | `7.3.0-5.fc45` | [11600777](https://copr.fedorainfracloud.org/coprs/build/11600777) |
+| `pixel6a-rtc` | `7.3.0-2.fc45` | [11600792](https://copr.fedorainfracloud.org/coprs/build/11600792) |
+
+Both COPR builds and signatures passed. Both test RPMs are ready. Kernel
+release 5 enables the RTC class, sysfs, and device interface. Automatic
+hardware-to-system clock reads, system-to-hardware writes, and update IRQ
+emulation remain disabled. The RTC RPM adds a manual `interface=1` option.
+It requires the read latch and valid advancing samples before registration.
+The separate child device owns its RTC class resources. It supports only
+time reads. Time setting, alarms, reset controls, and startup remain open.
+
+The rootless RTC boot build and image checks passed. The image is
+`build/rtc/boot-kernel5.img`. The RAM boot and class device tests wait for
+Fastboot readiness. The installed `boot_a` still contains the tested
+kernel release 4. The installed kernel and RTC RPMs were restored to
+releases 4 and 1 while waiting. Normal boot and the persistent GNSS check
+keep their tested package versions. Install the test RPMs after the RAM
+kernel starts, before the RTC class tests.
+
 ## Suspend tests
 
 On 26 December 2026, the user ran two manual suspend attempts.
