@@ -61,7 +61,7 @@ protection services stayed active. This did not enable camera capture.
 | `pixel6a-camera` | `7.3.0-3.fc45` | The stock PMIC sequence and restoration pass. CIS_CLK0 through CIS_CLK3 report 24.576 MHz. The eight current parent rates cannot give exact 24 MHz, 19.2 MHz, or 26 MHz with the checked divider. Phone health checks pass. | Correct sensor clocks, supplies, sensor identification, CSI, ISP, and capture. |
 | `pixel6a-vibration` | `7.3.0-8.fc45` | Manual vibration passed. The user felt the repeated 100 ms pulse. Firmware 7.2.81, force feedback, IRQ cleanup, GPIO restoration, and phone protection checks passed. | Normal startup, desktop feedback, full output gain, and suspend. |
 | `pixel6a-gnss` | `7.3.0-5.fc45` | GPIO reads, output readback, supply control, and MCU wake pass. SSI returns a valid empty header with status zero. Runtime release 4 repeats this check at boot. Normal reboot and phone health checks pass. | Firmware startup, payload receive, GNSS class, gpsd, and satellite fix. |
-| `pixel6a-modem` | `7.3.0-8.fc45` | Kernel 8 RAM tests pass HSI1, SPI9, PCIe, all firmware stages, CP boot, and real SIT responses. SIM identity reads, carrier selection, and roaming registration pass with SIT library release 3. Runtime release 9 supplies persistent startup. | SIM operator identifier, mobile data, calls, and SMS. |
+| `pixel6a-modem` | `7.3.0-10.fc45` | Kernel 8 passes native CP boot. SIM identity and operator reads, carrier selection, home LTE registration, modem-bound DNS and HTTPS, and SMS sending and reception pass. Runtime release 11 requires the native packet queues. | Calls, IMS, 2G packet service, and long-term stability. |
 
 The corrected vibration RPM was built in
 [COPR build 11598624](https://copr.fedorainfracloud.org/coprs/build/11598624).
@@ -636,7 +636,7 @@ pass, and the desktop runs on kernel release 7.
 
 CP boot and communication pass. Persistent startup must keep the file service
 ready before CP boot and release the SIT port before ModemManager starts.
-Do not create or enable a mobile data profile for the current SIM.
+The builder does not create a mobile data profile. Configure the APN for your SIM.
 
 ## Persistent modem startup
 
@@ -663,9 +663,54 @@ the full stock boot input. Runtime keeps these files separate. It preserves
 the saved RFS state and uses checked stock inputs for firmware boot. Stock
 partitions remain read-only. Private data stays on the phone.
 
-The replacement SIM passes identity and operator reads, carrier selection,
-and home-network LTE registration. Internet and SMS remain unqualified.
-No speed test was run. Internet checks use a profile with no default route
-and one small modem-bound DNS and HTTPS request. The initial provider database
-selected the old ProMonte APN. The network returned cause 33, requested service
-option not subscribed. Current carrier settings and SMS tests remain in progress.
+### Mobile network and SMS tests
+
+The replacement SIM registers on the home LTE network. SMS sending passes,
+and the recipient confirmed delivery. Three replies from the same recipient
+arrived on the phone. One reply contains the original test text. No test
+phone numbers or private message records are stored in this repository.
+
+The old provider database selected an obsolete APN. The network returned
+cause 33, requested service option not subscribed. The current public carrier
+settings use APN `internet` and PAP authentication. NetworkManager connects
+after the carrier password is stored in the private profile. The first APN
+change can cause the CP to register again before a second connection succeeds.
+
+Modem release 9 enables packet channels 181 through 210. The build had
+classified them as control channels. Release 10 also builds the native packet
+upload and download queues. Control messages, SMS, and bearer setup use
+separate paths and can pass without packet transfer. The local object checks
+and native channel test pass. Signed COPR build
+[11602049](https://copr.fedorainfracloud.org/coprs/build/11602049/) passes the
+protocol tests, native channel test, module link, and kernel ABI checks.
+Runtime build [11602035](https://copr.fedorainfracloud.org/coprs/build/11602035/)
+passes all 50 tests.
+
+The test profile has no automatic connection or default route. DNS and HTTPS
+tests bind to the modem interface and use only specific host routes. No speed
+test was run. The SIM allowance is limited.
+
+Modem release 10 and runtime release 11 are installed on the phone. Normal
+reboot passes modem startup, Phosh, SSH, CPU protection, protected audio,
+charge policy, and slot confirmation. No system service failed. The native
+packet upload and download queues are present.
+
+The LTE test passes a carrier DNS query and HTTPS status 204 through `rmnet1`.
+The successful test used 9,215 interface bytes. Total interface traffic in
+this boot was 9,495 bytes. No speed test was run.
+
+The private phone profile is `pixel6a-mobile`. It uses manual connection and
+metered data. Mobile data is disconnected after the test. After the initial
+APN change, the CP can register again and the first connection can fail.
+A second connection passed. Calls, IMS, 2G packet service, and long-term
+stability remain unqualified.
+
+To enable or disable the tested profile on this phone:
+
+```sh
+nmcli connection up pixel6a-mobile
+nmcli connection down pixel6a-mobile
+```
+
+Use the current carrier APN and authentication settings for another SIM.
+Do not copy private network profiles, SIM data, or message records into Git.

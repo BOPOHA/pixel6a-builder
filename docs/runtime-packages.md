@@ -1,7 +1,7 @@
 # Pixel 6a runtime packages
 
 Current versions are `7.3.0` for the kernel and external drivers,
-`1.0-2.fc45` for boot support, and `1.0-9.fc45` for runtime. Runtime modules use
+`1.0-2.fc45` for boot support, and `1.0-11.fc45` for runtime. Runtime modules use
 `1.0-2.fc45`. Kernel release 8 is required for modem startup. The exact kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. Historical release numbers below record
 earlier phone tests. They do not describe tests of the new RPMs.
@@ -13,8 +13,8 @@ The image build does not use the private Python exporter or old modules.
 | Package | Function |
 | --- | --- |
 | `pixel6a-boot-support >= 1.0-2` | Initramfs USB networking, SSH diagnostics, root checks, and firmware loading rules. |
-| `pixel6a-runtime >= 1.0-9` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, and modem startup. |
-| `pixel6a-modem >= 7.3.0-8` | S5123 kernel ports, stock input reader, and firmware boot client. |
+| `pixel6a-runtime >= 1.0-11` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, and modem startup. |
+| `pixel6a-modem >= 7.3.0-10` | S5123 kernel ports, stock input reader, and firmware boot client. |
 | `pixel6a-modem-daemon` | RFS, GEMS, radio extension, and GIPC file services. |
 | `pixel6a-modem-tools` and `libsamsung-sit >= 0.1.0-3` | SIT ModemManager and the tested SIM decoder. |
 | `pixel6a-rtc >= 7.3.0-2` | The tested S2MPG10 read-only RTC class. Kernel release 5 or later is required. |
@@ -26,7 +26,7 @@ The image build does not use the private Python exporter or old modules.
 
 ## Configuration ownership
 
-Runtime `1.0-9` owns the ALSA profiles, WirePlumber rules, audio defaults,
+Runtime `1.0-11` owns the ALSA profiles, WirePlumber rules, audio defaults,
 Wi-Fi interface names, display and touch module settings, ALSA restore
 masks, and the greetd hardware ordering settings. Defaults are installed
 under `/usr/lib/` and `/usr/share/`. ALSA masks are installed under `/etc/`
@@ -51,10 +51,10 @@ is user `pixel6a`, UID 1000. The builder reads this file before user creation
 and generates greetd automatic login from `userdata/greetd.toml.in`.
 The image root marker is still required.
 
-Publish boot support `1.0-2`, runtime `1.0-9`, Phosh GDK `3.24.52-5`, and
+Publish boot support `1.0-2`, runtime `1.0-11`, Phosh GDK `3.24.52-5`, and
 GStreamer `1.28.10-3` in COPR before building these images.
 Then run `make -B build`. The minimum versions prevent a build with missing
-hardware settings. The kernel and modem must use release 8 or later.
+hardware settings. Use kernel release 8 or later and modem release 10 or later.
 Runtime release 4 passed COPR build
 [11600767](https://copr.fedorainfracloud.org/coprs/build/11600767).
 Its signed RPM passed installation and the normal reboot test on the phone.
@@ -81,7 +81,11 @@ new RPM defaults. Keep the packaged ALSA masks.
 
 ## Modem startup
 
-Runtime release 9 owns the modem setup service, file service, boot service,
+Runtime release 11 requires modem release 10 for the native packet queues.
+LTE DNS and HTTPS, SMS sending, and SMS reception pass on the phone.
+Calls and IMS remain open.
+
+Runtime release 11 owns the modem setup service, file service, boot service,
 udev rules, and SIT ModemManager override. The file ports must be open before
 the CP boots. The boot client reports readiness after successful firmware
 and SIT checks. It keeps the boot port open and releases the SIT port.
@@ -93,8 +97,10 @@ under `/var/lib/pixel6a/modem/state`. Fresh boot inputs use
 checked stock input. No firmware or device identity is in Git or COPR.
 
 SIM identity reads, carrier selection, and roaming registration passed.
-Mobile data, calls, and SMS remain unqualified. No mobile data profile is
-created. Keep mobile data disabled until the owner selects a SIM for tests.
+The image creates no mobile data profile. Configure the current carrier APN
+and authentication for your SIM. LTE DNS and HTTPS, SMS sending, and SMS
+reception pass with the tested phone profile. Calls and IMS remain open.
+The test profile uses manual connection and metered data.
 
 ## Session and media settings
 
