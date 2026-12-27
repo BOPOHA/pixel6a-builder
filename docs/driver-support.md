@@ -585,7 +585,23 @@ No kernel 6 panic record was available, so the exact blocked read is not proved.
 The first manual PCIe probe on kernel release 7 failed before CP power.
 Its configuration address and memory window are outside the SoC bus range.
 Kernel release 8 moves the controller below the root bus, as the tested
-Wi-Fi controller does. Its RAM and CP boot tests remain open.
+Wi-Fi controller does. Its RAM boot passed. The PCIe window resolves to
+`0x40000000..0x40feffff`. The root port and SPI boot client start.
+Phosh, RTC, GNSS, protected audio, CPU protection, and charge policy pass.
+
+The CP interface probe created the boot, file, SIM, and network ports.
+SIM 0 uses `/dev/umts_ipc0`. The first test used the wrong port name.
+CP power and the 65,360-byte SPI boot transfer passed. PCIe found the
+`144d:a5a5` modem endpoint on domain 1. The CP endpoint driver then matched
+a Samsung root port on domain 0. It changed BAR resources and used a
+missing upstream port. The kernel reported a fault during the boot ioctl.
+The signed kernel 5 RPM was restored before recovery.
+
+Modem release 7 restricts the probe to the modem endpoint on domain 1.
+It keeps the BAR address and size assigned by Linux. It also uses the
+explicit per-CPU receive workqueue flag required by Linux 7.3.
+Local checks pass. The corrected hardware test remains open.
+No complete CP firmware boot, SIM registration, or mobile data test passed.
 
 The new native nodes also changed Device Tree phandle numbers. The previous
 display overlay used fixed numbers and failed its startup comparison. Runtime
