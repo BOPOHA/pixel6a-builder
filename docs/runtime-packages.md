@@ -1,7 +1,7 @@
 # Pixel 6a runtime packages
 
 Current versions are `7.3.0` for the kernel and external drivers,
-`1.0-2.fc45` for boot support, and `1.0-3.fc45` for runtime. Runtime modules use
+`1.0-2.fc45` for boot support, and `1.0-4.fc45` for runtime. Runtime modules use
 `1.0-1.fc45`. The exact kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. Historical release numbers below record
 earlier phone tests. They do not describe tests of the new RPMs.
@@ -13,7 +13,8 @@ The image build does not use the private Python exporter or old modules.
 | Package | Function |
 | --- | --- |
 | `pixel6a-boot-support >= 1.0-2` | Initramfs USB networking, SSH diagnostics, root checks, and firmware loading rules. |
-| `pixel6a-runtime >= 1.0-3` | Hardware settings, protected startup, desktop helpers, and boot slot confirmation. |
+| `pixel6a-runtime >= 1.0-4` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, and the GNSS startup check. |
+| `pixel6a-gnss >= 7.3.0-5` | GPIO and supply control, MCU wake, and one bounded SSI header check. Firmware startup and satellite reception remain open. |
 | `pixel6a-runtime-modules >= 1.0-1` | Seven source-built helper modules, checked Device Tree sources, and the GPU shader check. |
 | `pixel6a-mfc` | GS101 H.264 decoder and startup service. |
 | `pixel6a-gstreamer-v4l2 >= 1.28.10-3` | Video Player launcher and GStreamer 1.28.10 seek fix. |
@@ -21,7 +22,7 @@ The image build does not use the private Python exporter or old modules.
 
 ## Configuration ownership
 
-Runtime `1.0-3` owns the ALSA profiles, WirePlumber rules, audio defaults,
+Runtime `1.0-4` owns the ALSA profiles, WirePlumber rules, audio defaults,
 Wi-Fi interface names, display and touch module settings, ALSA restore
 masks, and the greetd hardware ordering settings. Defaults are installed
 under `/usr/lib/` and `/usr/share/`. ALSA masks are installed under `/etc/`
@@ -46,11 +47,18 @@ is user `pixel6a`, UID 1000. The builder reads this file before user creation
 and generates greetd automatic login from `userdata/greetd.toml.in`.
 The image root marker is still required.
 
-Publish boot support `1.0-2`, runtime `1.0-3`, Phosh GDK `3.24.52-5`, and
+Publish boot support `1.0-2`, runtime `1.0-4`, Phosh GDK `3.24.52-5`, and
 GStreamer `1.28.10-3` in COPR before building these images.
 Then run `make -B build`. The minimum versions prevent a build with missing
 hardware settings. Kernel and driver package versions are unchanged.
 These source changes still need COPR builds and phone tests.
+
+Runtime release 4 enables `pixel6a-gnss-check.service`. The service checks
+the running kernel build ID before GPIO access. It checks MCU wake and one
+SSI header at boot. It then restores the GPIO and supply state and removes
+both test modules. It reports only status and byte counts. It does not load
+firmware, hold GNSS power on, or provide a satellite fix. Kernel release 4
+or later is required. The builder keeps this startup policy in the RPM.
 
 A fresh userdata build removes the old builder hardware overrides. For an
 RPM upgrade of an existing image, first check the old `/etc/` modprobe,

@@ -130,7 +130,7 @@ userdata as an input.
 is `kernel-pixel6a`. To use a fixed COPR release, set a full package name:
 
 ```sh
-make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-1.fc45.aarch64
+make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-4.fc45.aarch64
 ```
 
 Use a kernel release supported by the runtime driver packages. A new boot
@@ -179,7 +179,7 @@ After this update, run `make -B build`. Build boot and userdata together
 so their kernel modules match. Existing image targets
 do not rebuild when package versions change.
 
-The image installs `pixel6a-runtime >= 1.0-3`. Its dependencies include
+The image installs `pixel6a-runtime >= 1.0-4`. Its dependencies include
 `pixel6a-boot-support >= 1.0-2` and the signed driver packages.
 The runtime supplies protected battery, CPU, audio, radio, display, and
 GPU startup. It also supplies NFC, camera GPIO, media keys, and display
