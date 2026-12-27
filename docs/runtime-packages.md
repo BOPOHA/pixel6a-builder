@@ -1,7 +1,7 @@
 # Pixel 6a runtime packages
 
 Current versions are `7.3.0` for the kernel and external drivers,
-`1.0-2.fc45` for boot support, and `1.0-11.fc45` for runtime. Runtime modules use
+`1.0-2.fc45` for boot support, and `1.0-19.fc45` for runtime. Runtime modules use
 `1.0-2.fc45`. Kernel release 8 is required for modem startup. The exact kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. Historical release numbers below record
 earlier phone tests. They do not describe tests of the new RPMs.
@@ -13,11 +13,14 @@ The image build does not use the private Python exporter or old modules.
 | Package | Function |
 | --- | --- |
 | `pixel6a-boot-support >= 1.0-2` | Initramfs USB networking, SSH diagnostics, root checks, and firmware loading rules. |
-| `pixel6a-runtime >= 1.0-11` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, and modem startup. |
+| `pixel6a-runtime >= 1.0-19` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, modem startup, and call audio routes. |
+| `pixel6a-aoc >= 7.3.0-3` | AOC services and the native modem receive-volume control. |
+| `pixel6a-amplifiers >= 7.3.0-2` | Protected speaker drivers and native modem call endpoints on the AOC card. |
 | `pixel6a-modem >= 7.3.0-10` | S5123 kernel ports, stock input reader, and firmware boot client. |
 | `pixel6a-modem-daemon` | RFS, GEMS, radio extension, and GIPC file services. |
 | `pixel6a-modem-tools` and `libsamsung-sit >= 0.1.0-3` | SIT ModemManager and the tested SIM decoder. |
 | `pixel6a-rtc >= 7.3.0-2` | The tested S2MPG10 read-only RTC class. Kernel release 5 or later is required. |
+| `pixel6a-vibration >= 7.3.0-9` | Bounded CS40L26 force feedback. Runtime owns firmware extraction, startup, and input permissions. |
 | `pixel6a-gnss >= 7.3.0-5` | GPIO and supply control, MCU wake, and one bounded SSI header check. Firmware startup and satellite reception remain open. |
 | `pixel6a-runtime-modules >= 1.0-2` | Seven source-built helper modules, checked Device Tree sources, and the GPU shader check. |
 | `pixel6a-mfc` | GS101 H.264 decoder and startup service. |
@@ -26,7 +29,7 @@ The image build does not use the private Python exporter or old modules.
 
 ## Configuration ownership
 
-Runtime `1.0-11` owns the ALSA profiles, WirePlumber rules, audio defaults,
+Runtime `1.0-19` owns the ALSA profiles, WirePlumber rules, audio defaults,
 Wi-Fi interface names, display and touch module settings, ALSA restore
 masks, and the greetd hardware ordering settings. Defaults are installed
 under `/usr/lib/` and `/usr/share/`. ALSA masks are installed under `/etc/`
@@ -51,7 +54,7 @@ is user `pixel6a`, UID 1000. The builder reads this file before user creation
 and generates greetd automatic login from `userdata/greetd.toml.in`.
 The image root marker is still required.
 
-Publish boot support `1.0-2`, runtime `1.0-11`, Phosh GDK `3.24.52-5`, and
+Publish boot support `1.0-2`, runtime `1.0-19`, Phosh GDK `3.24.52-5`, and
 GStreamer `1.28.10-3` in COPR before building these images.
 Then run `make -B build`. The minimum versions prevent a build with missing
 hardware settings. Use kernel release 8 or later and modem release 10 or later.
@@ -83,7 +86,32 @@ new RPM defaults. Keep the packaged ALSA masks.
 
 Runtime release 11 requires modem release 10 for the native packet queues.
 LTE DNS and HTTPS, SMS sending, and SMS reception pass on the phone.
-Calls and IMS remain open.
+The user confirmed call speech in both directions on 27 December 2026.
+The user confirmed sufficient speaker and earpiece call volume at
+100 percent. Saved volume restoration passed after normal reboot.
+IMS qualification remains open.
+
+Runtime release 16 supplies the standard `Voice Call` ALSA UCM profile.
+Amplifier release 2 adds AOC EP5 playback and EP4 capture. The profile selects the earpiece
+or speakers. It keeps factory calibration and amplifier protection active.
+The desktop call service waits for the call audio nodes. It starts the first call
+unmuted at 35 percent volume and prepares native PCM 4 and PCM 5. PCM 4 starts
+modem audio. The service maps desktop volume and mute to the call controls.
+The Calls speaker button changes the protected amplifier route while
+the call profile stays active. The service stops when HiFi returns. It records no audio.
+AOC release 3 adds the native receive-volume control. Runtime release 16
+preserves media settings during calls and restores them after HiFi returns.
+The user confirmed speech in both directions with the new endpoints.
+Driver control tests pass for volume, output mute, microphone mute, and
+speaker selection. Both speaker amplifiers use stock gain 17. The earpiece
+uses stock gain 6. Call end closes the native PCM handles cleanly.
+The native output stayed at 35 percent during the initial volume test,
+although the user selected 100 percent. At 100 percent, the user confirmed
+sufficient speaker and earpiece call volume and working slider control. Runtime release
+19 saves the selected volume in the desktop account and restores it for
+later calls. It stores one volume value, with no call history or audio.
+The modem was already at its maximum volume setting. Saved volume
+restoration passed after normal reboot.
 
 Runtime release 11 owns the modem setup service, file service, boot service,
 udev rules, and SIT ModemManager override. The file ports must be open before
@@ -99,8 +127,45 @@ checked stock input. No firmware or device identity is in Git or COPR.
 SIM identity reads, carrier selection, and roaming registration passed.
 The image creates no mobile data profile. Configure the current carrier APN
 and authentication for your SIM. LTE DNS and HTTPS, SMS sending, and SMS
-reception pass with the tested phone profile. Calls and IMS remain open.
+reception pass with the tested phone profile. The call speech result is
+recorded above. IMS qualification remains open.
 The test profile uses manual connection and metered data.
+
+## Incoming call alerts
+
+Runtime release 17 requires `libcanberra-backend-pulse`, `feedbackd`, and
+`sound-theme-freedesktop`. The image disables weak dependencies. The missing
+PulseAudio backend caused libcanberra to report `No such driver` and the
+phone did not ring. The user heard the standard ringtone after installing
+the backend. The user confirmed ringtone and vibration on a real incoming call.
+
+First-use defaults enable the protected speaker at 35 percent and the
+ringtone role at full volume. The runtime checks protection firmware and
+calibration before enabling output. Saved user mute settings remain in effect.
+
+Runtime release 18 requires vibration release 9. It owns retained firmware
+extraction, the startup service, input permissions, and the device feedback
+theme. The driver RPM has no runtime dependency. The service checks the
+running kernel and starts after SSH, CPU protection, and protected audio.
+It sends no effect during startup. The input rule gives the active desktop
+account access to the motor. Incoming call feedback uses a 100 ms rumble
+pulse. The driver keeps its tested ten percent gain limit.
+
+Vibration startup, input permissions, feedback invocation, idle state, and
+phone health passed. The user confirmed physical vibration during an
+incoming call. Automatic startup and feedback invocation passed after
+normal reboot. Full output gain and vibration suspend still need tests.
+
+Signed COPR builds
+[11602344](https://copr.fedorainfracloud.org/coprs/build/11602344) for runtime
+`1.0-19` and
+[11602329](https://copr.fedorainfracloud.org/coprs/build/11602329) for vibration
+`7.3.0-9` passed. Both RPMs were installed over USB with signature checks.
+Package verification passed after normal reboot. Phosh, ModemManager,
+speaker protection, and vibration startup were active. All 69 AOC services
+were present. No system services failed. Native call controls restored
+100 percent volume, selected both routes, and closed the PCM handles.
+Incoming feedback completed and the motor returned to its idle state.
 
 ## Session and media settings
 
