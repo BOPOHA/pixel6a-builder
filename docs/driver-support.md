@@ -616,8 +616,11 @@ The S5123 SIM card response omits one final padding byte. The SDK expected
 and live SIM status test pass. The SDK also expected a USIM TLV file record.
 S5123 returns the standard flat 15-byte record. The metadata read for EF_IMSI
 returned status `9000`, file size 9, and transparent structure. Library release
-3 adds this format with file and record size checks. Its live file-read and
-carrier tests remain open.
+3 adds this format with file and record size checks. Its COPR tests and live
+SIM identity read pass. ModemManager selects a carrier configuration and
+registers on the network. The current SIM reports roaming registration.
+The SIM operator identifier remains empty. Mobile data testing was stopped
+at the owner's request. Mobile data, calls, and SMS remain unqualified.
 
 Stock modem inputs and carrier files remain read-only. Private state stays
 on the phone. No subscriber data, calibration, firmware, or SSH key is in Git.
@@ -631,4 +634,6 @@ and GPU references. Their signed COPR builds are
 The symbolic templates match the live tree, native display and GPU checks
 pass, and the desktop runs on kernel release 7.
 
-Keep modem startup manual until CP boot and communication pass.
+CP boot and communication pass. Persistent startup must keep the file service
+ready before CP boot and release the SIT port before ModemManager starts.
+Do not create or enable a mobile data profile for the current SIM.
