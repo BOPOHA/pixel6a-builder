@@ -173,13 +173,13 @@ The boot image uses the kernel from the COPR package.
 
 The current COPR kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
 Kernel and driver RPMs use version `7.3.0`. Boot support uses `1.0-2.fc45`.
-Runtime uses `1.0-8.fc45`. Runtime modules use `1.0-2.fc45`.
+Runtime uses `1.0-9.fc45`. Runtime modules use `1.0-2.fc45`.
 Driver names have no kernel generation suffix.
 After this update, run `make -B build`. Build boot and userdata together
 so their kernel modules match. Existing image targets
 do not rebuild when package versions change.
 
-The image installs `pixel6a-runtime >= 1.0-8`. Its dependencies include
+The image installs `pixel6a-runtime >= 1.0-9`. Its dependencies include
 `pixel6a-boot-support >= 1.0-2` and the signed driver packages.
 The runtime supplies protected battery, CPU, audio, radio, display, and
 GPU startup. It also supplies NFC, camera GPIO, media keys, and display
@@ -187,7 +187,7 @@ wake helpers. Its source-built helper modules require the exact kernel ABI.
 Runtime release 5 also starts the tested read-only RTC interface. It
 requires kernel release 5 and RTC release 2. It keeps `/dev/rtc0` available.
 System clock policy, hardware time setting, and alarms remain separate work.
-Runtime release 8 starts the modem on kernel release 8. It prepares stock
+Runtime release 9 starts the modem on kernel release 8. It prepares stock
 inputs, starts the file service, boots the CP, and starts SIT ModemManager.
 Carrier files and private NV state stay on the phone. Stock partitions stay
 read-only. The image creates no mobile data profile. Data, calls, and SMS
