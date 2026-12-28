@@ -284,6 +284,36 @@ images must be rebuilt before a full `make flash` operation.
 | Modem sleep timing records, modem `7.3.0-17` | [11606223](https://copr.fedorainfracloud.org/coprs/build/11606223) |
 | Tested power package requirements, runtime `1.0-28` | [11606405](https://copr.fedorainfracloud.org/coprs/build/11606405) |
 
+## Wi-Fi cycle 21
+
+Cycle 21 used installed kernel 16, modem 17, runtime 28, and Wi-Fi 8.
+The extra ARP and filter sleep settings were temporarily disabled.
+The normal firmware D3 request and endpoint D3hot transition still ran.
+The screen stayed off until Power wake. About 80 seconds passed between
+Wi-Fi D3 ACK and resume. The desktop returned in 6–7 seconds.
+
+Host-ready was sent. The first restore command, `excess_pm_period`,
+timed out. Firmware reported the same TRAP 4. This rules out the extra
+ARP and filter settings as the sole cause. UFS, PHY, PCI power, and kernel
+error counts stayed at zero. Wi-Fi recovered. USB and Wi-Fi SSH, three
+small LAN gateway packets, and protection checks passed. The temporary
+settings were restored. The recovery timer was stopped.
+
+Wi-Fi release 9 adds an optional endpoint D0 test during s2idle. It is
+disabled by default. Firmware sleep and host-ready remain active. Local
+callback and patch checks pass. Signed COPR build
+[11606589](https://copr.fedorainfracloud.org/coprs/build/11606589) passed.
+The shared PCI module has the same build ID and symbol records as release 8.
+
+The RPM signature and installation passed. The first reboot exposed an
+old clock floor: the phone clock was earlier than the new RPM signature.
+RPM rejected the package until the clock was corrected from the build host.
+The corrected time was saved in the existing `/usr/lib/clock-epoch` file.
+A second normal boot passed automatic Wi-Fi, modem, audio, and protection
+startup. There were no failed system units. Modem registration and three
+small LAN gateway packets passed. The loaded Wi-Fi module matches the signed
+RPM. Device validation of the optional D0 mode remains required.
+
 ## Supported functions
 
 The checkpoint checked automatic startup and the four visible functions.
