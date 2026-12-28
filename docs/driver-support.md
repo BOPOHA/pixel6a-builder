@@ -165,8 +165,10 @@ matches the signed modem 16 RPM. Longer sleep and repeated wake tests
 remain required.
 
 The next test stopped ModemManager temporarily. The user reported early
-screen wake, but USB and Wi-Fi SSH did not return. The kernel log is not
-available. Recovery and restoration of ModemManager remain required.
+screen wake. The recovered journal display appeared to show a 2929-second
+preparation gap. Original kernel timestamps later disproved that gap.
+The handshake completed before the long interval. This cycle also had
+a Wi-Fi firmware trap. UFS, PHY, and PCI power errors stayed at zero.
 Stopping ModemManager can also turn off the radio, so this test does not
 isolate control-port traffic alone.
 
@@ -177,17 +179,78 @@ covers ten restarts and final cleanup. All four local C test groups pass.
 Signed COPR build `11604633` passed all four groups. The RPM signature
 passed on the host. The normal `make -B boot` target completed. The 64 MiB
 image passed header, compression, and AVB checks. Its initramfs UFS module
-matches the signed package. The image belongs to the host user. Phone
-tests remain required. Userdata and the installed boot slot were not
-changed during this test preparation.
+matches the signed package. The image belongs to the host user. The RAM
+startup and one sleep cycle passed the checks below. Userdata and the
+installed boot slot were not changed during this test preparation.
 
 Runtime 27 selects the existing SIT quick suspend mode. Full mode removes
 and recreates the modem object. Quick mode keeps the control port open,
 reduces notifications before sleep, and restores them after wake. Calls
 and SMS remain outside that notification filter. All 58 local package
 tests pass. Signed COPR build `11604678` passed the same 58 tests. The RPM
-signature passed on the host. Installation and phone tests remain
-required.
+signature passed on the host. Signed installation and RAM startup passed.
+
+Cycle 18 used kernel 16, modem 16, and runtime 27 with ModemManager
+running. It recorded zero UFS, PHY, PCI power, Wi-Fi, or kernel fault
+errors. Preparation and resume took about 3.64 seconds. Modem IRQ `190`
+caused early wake about 2.76 seconds after the CP sleep handshake in
+original kernel timestamps. The user confirmed early
+screen wake. Three small Wi-Fi gateway packets and protection checks
+passed after wake. The process-stack
+observer caught a short Wi-Fi ioctl wait during the post-suspend notifier
+chain. It did not prove a preparation stall.
+
+The recovery timer rebooted the phone during log analysis. The phone
+returned to its older installed boot image. Runtime correctly refused
+some kernel-dependent services because root contains kernel 16. Stop
+each recovery timer immediately after the first successful SSH, Wi-Fi,
+and protection checks. Do this before detailed log collection.
+
+Modem release 17 adds jiffies, boottime, and exit-reason records to the
+existing quiet wait. It changes no sleep behavior. Local callback checks
+and spec parsing pass. Signed COPR build `11606223` passed its package
+checks. Signature verification and installation passed on the phone.
+The records confirmed an eight-tick quiet wait: 32 ms by jiffies and
+about 29 ms by boottime. The earlier short intervals used journal receipt
+times. For kernel event timing, use the JSON
+`_SOURCE_MONOTONIC_TIMESTAMP` field. The journal receipt field is
+`__MONOTONIC_TIMESTAMP`. It can advance by minutes before queued kernel
+records are received after sleep. This also explains the apparent
+49-minute preparation stall.
+
+Cycle 19 passed a longer suspend test on kernel 16, modem 17, and runtime
+27. Preparation to the handshake took about 0.43 seconds. The Wi-Fi
+suspend and resume callbacks were about seven minutes apart. The user
+pressed Power and saw the desktop about six seconds later. Both SSH
+paths, registration, Wi-Fi gateway traffic, and protection checks passed.
+The boot ID stayed the same. UFS, PHY, PCI power, kernel fault, and kernel
+warning counts were zero. Wi-Fi had one five-second command timeout and
+one firmware trap. Its existing recovery restored the connection.
+Fix Wi-Fi resume and repeat physical wake tests before enabling automatic
+suspend. No userdata, vendor, or installed boot image was flashed.
+
+Cycle 20 repeated the Power wake test. The Wi-Fi sleep and wake callbacks
+were about 75 seconds apart. It again had one command timeout and firmware
+trap. The user saw the desktop six to seven seconds after Power. UFS,
+PHY, PCI power, kernel fault, and kernel warning counts were zero. Modem
+registration, both SSH paths, gateway traffic, and protection passed.
+The shorter test confirms that Wi-Fi resume still needs repair.
+
+The persistence audit passed. Hardware startup services are enabled.
+The installed kernel image matches the verified boot input. The loaded
+modem and UFS module build notes match the signed packages. RPM
+verification found only expected generated depmod index changes. No test
+recovery timer remains. Runtime 28 requires kernel 16 and modem 17. The
+builder now requires kernel 16 and runtime 28. This preserves the tested
+package set in later builds. The installed boot slot still needs kernel
+16 before normal boot and slot confirmation can pass.
+
+Signed runtime 28 build `11606405` passed all 58 package tests. Signature
+verification and installation passed on the phone. Hardware services
+remain active. The tested kernel 16 boot image is staged and verified.
+The previous `boot_a` image is backed up on the phone and host. This
+checkpoint can preserve the current userdata. Existing local userdata
+images must be rebuilt before a full `make flash` operation.
 
 | Power fix | Signed COPR build |
 | --- | --- |
@@ -208,6 +271,8 @@ required.
 | Stable modem sleep transition, modem `7.3.0-16` | [11603130](https://copr.fedorainfracloud.org/coprs/build/11603130) |
 | Balanced GS101 PHY initialization, kernel `7.3.0-16` | [11604633](https://copr.fedorainfracloud.org/coprs/build/11604633) |
 | Quick SIT modem sleep, runtime `1.0-27` | [11604678](https://copr.fedorainfracloud.org/coprs/build/11604678) |
+| Modem sleep timing records, modem `7.3.0-17` | [11606223](https://copr.fedorainfracloud.org/coprs/build/11606223) |
+| Tested power package requirements, runtime `1.0-28` | [11606405](https://copr.fedorainfracloud.org/coprs/build/11606405) |
 
 ## Supported functions
 
@@ -241,7 +306,7 @@ has not yet confirmed the function. Validation can find further faults.
 
 | Order | Area | Work type | Next step |
 | --- | --- | --- | --- |
-| 1 | System suspend and resume | Fix and test | Kernel 15 and modem 16 have zero storage and PCI power errors in one cycle. Modem IRQ `190` still wakes early. Recover the phone, test kernel 16 repeated PHY initialization and runtime 27 quick modem sleep, then repeat longer sleep and physical display wake. Keep automatic suspend disabled. |
+| 1 | Wi-Fi and system resume | Fix and test | Kernel 16, modem 17, and runtime 27 passed long suspend and Power wake with zero storage or PCI power errors. Wi-Fi had a command timeout and firmware trap, then recovered. Fix this resume fault and repeat shorter and longer physical wake tests. Keep automatic suspend disabled. |
 | 2 | Battery and charging | Validate | Check unplugged use, 80% charge stop, 78% charge restart, and temperature limits. |
 | 3 | NFC repeat polling | Fix | Find the timeout cause. Repeat polling, card removal, and read-only data reading without a controller reset. |
 | 4 | RTC | Implement and validate | Add time setting and alarms. Set the boot time policy and test backup retention. |
