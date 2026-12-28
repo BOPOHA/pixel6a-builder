@@ -484,6 +484,37 @@ This is the first long sleep pass with the packaged GEMS response fix
 and CPU sleep unit. Repeat two long cycles before making Wi-Fi D0 mode
 persistent. Automatic suspend remains disabled.
 
+## Repeated long Wi-Fi sleep checks, cycles 31 and 32
+
+The next two watched cycles used the same installed kernel 16, modem 17,
+runtime 29, Wi-Fi 9, and modem daemon 3. D0 mode was enabled for the tests.
+The kernel entry-to-exit intervals were 301.2 and 307.7 seconds. The screen
+stayed off until Power. The desktop returned. Both SSH paths, association,
+modem registration, three small LAN gateway packets, and protection
+checks passed after each wake.
+
+Together with cycle 30, these are three long passes. Wi-Fi firmware traps,
+command timeouts, UFS, PHY, PCI power, and kernel error counts were zero.
+No early modem wake occurred. The CPU guard kept its process and had no
+restart. The RPM sleep unit froze and thawed it on all three cycles.
+Temporary tracing was removed and recovery timers were stopped.
+
+Runtime 1.0-30 selects the tested D0 setting in its existing Wi-Fi startup
+script. It requires Wi-Fi 7.3.0-9 or later. New userdata builds require
+runtime 1.0-30. The GEMS response and CPU sleep fixes remain RPM-owned.
+No new service or kernel build is needed. Wi-Fi client operation and
+repeated resume pass. Sleep power use is unmeasured. Automatic suspend
+remains disabled.
+
+Signed [COPR build 11607007](https://copr.fedorainfracloud.org/coprs/build/11607007)
+passed all 58 runtime package tests. Host and phone signature checks and
+installation passed. A normal reboot loaded runtime 1.0-30 and selected
+D0 `Y` without a manual write. RPM verification passed. Both SSH paths,
+Wi-Fi association, small LAN gateway tests, modem registration, Phosh,
+and protection services passed. The CPU guard had no restart. No startup
+job or failed system service remained. The RPM CPU sleep dependency was
+present. The test tracing files were removed before reboot.
+
 ## Supported functions
 
 The checkpoint checked automatic startup and the four visible functions.
@@ -495,11 +526,11 @@ applies to the listed function. Other functions remain open.
 | --- | --- | --- |
 | Boot, storage, and USB | Rootless image build, userdata boot, USB SSH, filesystem growth, relabeling, and slot confirmation pass. | Continue regression checks after kernel changes. |
 | Display, touch, and Settings | Native display and desktop pass. Earlier touch, brightness, and screen wake tests pass. The new image shows Settings. | Repeat display wake during suspend tests. |
-| Wi-Fi | Startup, association, routing, and transfers pass. Release 9 D0 mode passed an 85-second sleep cycle with the packaged GEMS response fix. Desktop wake took 2.6 seconds. Gateway traffic passed. No command timeout or firmware trap occurred. | Repeat long cycles before making D0 mode persistent. Measure sleep power use. |
+| Wi-Fi | Startup, association, routing, and transfers pass. Release 9 D0 mode passed three long sleep cycles: 85.5, 301.2, and 307.7 seconds. No command timeout or firmware trap occurred. Runtime 30 selects the tested setting. | Measure sleep power use. Test other Wi-Fi modes and long Bluetooth coexistence. |
 | Battery and charging | Gauge startup and percentage reporting pass. The charge policy starts automatically. | Test unplugged use, the 80% stop and 78% restart thresholds, and temperature limits. |
 | NFC | Controller startup passes. Earlier target detection and two read-only ISO-DEP card data tests pass. | Find the repeat-poll timeout cause. Test repeated removal, polling, and reading. NDEF and card emulation are untested. |
 | RTC | The read-only RTC class and advancing time reads pass. Startup is automatic. `/dev/rtc0` is present. | Implement time setting, alarms, and boot time policy. Test backup retention. |
-| GPU and CPU | Display and GPU startup pass. Earlier GPU shader checks pass at a fixed clock. CPU protection runs. The RPM sleep unit passed an 85-second cycle with no watchdog restart. | Add and test dynamic clocks and power transitions. Keep the tested protection limits. |
+| GPU and CPU | Display and GPU startup pass. Earlier GPU shader checks pass at a fixed clock. CPU protection runs. The RPM sleep unit passed three long cycles with no watchdog restart. | Add and test dynamic clocks and power transitions. Keep the tested protection limits. |
 | GNSS | GPIO, MCU wake, and an empty SSI header test pass. The boot check runs, then removes its test modules. | Implement firmware startup, payload reception, the Linux GNSS interface, gpsd support, and a satellite fix. |
 | Camera | Camera GPIO startup passes. Earlier PMIC sequence and clock audit tests pass. | Correct sensor clocks. Add supplies, sensor identification, CSI, ISP, and capture. |
 | Modem, calls, and SMS | Earlier LTE data, SMS sending and reception, and call speech in both directions pass. Earpiece and speaker volume follow the slider. Startup and registration pass on the new image. | Check IMS/VoLTE, 2G data, and long-term operation. The image has no carrier-specific APN profile. |
@@ -516,7 +547,7 @@ has not yet confirmed the function. Validation can find further faults.
 
 | Order | Area | Work type | Next step |
 | --- | --- | --- | --- |
-| 1 | Wi-Fi and system resume | Repeat and measure | The packaged GEMS response fix and CPU sleep unit passed an 85-second D0 cycle. No early modem wake, Wi-Fi fault, storage fault, or watchdog restart occurred. Desktop wake took 2.6 seconds. Repeat two long cycles before making D0 mode persistent. Then measure sleep power use. Keep automatic suspend disabled. |
+| 1 | System sleep power use | Measure | Three long Wi-Fi D0 cycles passed with the packaged GEMS response and CPU sleep fixes. No early modem wake, Wi-Fi fault, storage fault, or watchdog restart occurred. Runtime 30 selects this setting. Measure sleep power use before enabling automatic suspend. |
 | 2 | Battery and charging | Validate | Check unplugged use, 80% charge stop, 78% charge restart, and temperature limits. |
 | 3 | NFC repeat polling | Fix | Find the timeout cause. Repeat polling, card removal, and read-only data reading without a controller reset. |
 | 4 | RTC | Implement and validate | Add time setting and alarms. Set the boot time policy and test backup retention. |
@@ -527,8 +558,8 @@ has not yet confirmed the function. Validation can find further faults.
 | 9 | Remaining physical tests | Validate | Check Bluetooth headset microphone and calls, keyboard input, full vibration gain, and longer H.264 clips. |
 
 Power transitions also need display, Bluetooth, audio, vibration, and
-modem checks. Keep automatic suspend disabled until repeated Wi-Fi cycles
-pass. Use small cellular tests. Do not run speed tests on the limited SIM.
+modem checks. Keep automatic suspend disabled until sleep power use and
+the remaining power transitions are tested. Use small cellular tests. Do not run speed tests on the limited SIM.
 Basic call speech, call volume, ringtone, vibration, and SMS are already
 tested. Their regression checks continue during the later stages.
 

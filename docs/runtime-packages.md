@@ -1,7 +1,7 @@
 # Pixel 6a runtime packages
 
 Current versions are `7.3.0` for the kernel and external drivers,
-`1.0-2.fc45` for boot support, and `1.0-28.fc45` for runtime. Runtime modules use
+`1.0-2.fc45` for boot support, and `1.0-30.fc45` for runtime. Runtime modules use
 `1.0-2.fc45`. Kernel release 16 is required for the tested GS101 UFS
 sleep sequence. The exact kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. Historical release numbers below record
@@ -14,11 +14,11 @@ The image build does not use the private Python exporter or old modules.
 | Package | Function |
 | --- | --- |
 | `pixel6a-boot-support >= 1.0-2` | Initramfs USB networking, SSH diagnostics, root checks, and firmware loading rules. |
-| `pixel6a-runtime >= 1.0-28` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, modem startup, and call audio routes. |
+| `pixel6a-runtime >= 1.0-30` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, modem startup, and call audio routes. |
 | `pixel6a-aoc >= 7.3.0-3` | AOC services and the native modem receive-volume control. |
 | `pixel6a-amplifiers >= 7.3.0-2` | Protected speaker drivers and native modem call endpoints on the AOC card. |
 | `pixel6a-modem >= 7.3.0-17` | S5123 kernel ports, stock input reader, and firmware boot client. |
-| `pixel6a-modem-daemon` | RFS, GEMS, radio extension, and GIPC file services. |
+| `pixel6a-modem-daemon >= 0.1.0-3` | RFS, GEMS temperature responses, radio extension, and GIPC file services. |
 | `pixel6a-modem-tools` and `libsamsung-sit >= 0.1.0-3` | SIT ModemManager and the tested SIM decoder. |
 | `pixel6a-rtc >= 7.3.0-2` | The tested S2MPG10 read-only RTC class. Kernel release 5 or later is required. |
 | `pixel6a-vibration >= 7.3.0-9` | Bounded CS40L26 force feedback. Runtime owns firmware extraction, startup, and input permissions. |
@@ -28,14 +28,23 @@ The image build does not use the private Python exporter or old modules.
 | `pixel6a-gstreamer-v4l2 >= 1.28.10-3` | Video Player launcher and GStreamer 1.28.10 seek fix. |
 | `pixel6a-phosh-gdk >= 3.24.52-5` | Phosh GDK settings for the tested kernel and GTK version. |
 
-Runtime `1.0-28` requires kernel `7.3.0-16`, modem `7.3.0-17`, and
-Wi-Fi `7.3.0-8` or later. These RPMs correct the GS101 UFS sleep sequence,
-balance PHY initialization, complete the modem quiet wait, and record
-its timing. Runtime keeps the quick SIT modem sleep path.
-The kernel ABI stays unchanged. Long and short Power wake tests pass
-with zero UFS or modem PCI power errors. Wi-Fi still has a command timeout
-and firmware trap during resume, then recovers. Keep automatic suspend
-disabled until repeated resume tests pass without those faults.
+Runtime `1.0-30` requires kernel `7.3.0-16`, modem `7.3.0-17`,
+Wi-Fi `7.3.0-9`, and modem daemon `0.1.0-3` or later. These RPMs correct
+the GS101 UFS sleep sequence, balance PHY initialization, complete the
+modem quiet wait, and reply to GEMS temperature requests. Runtime keeps
+the quick SIT modem sleep path. It freezes the CPU guard cgroup during
+sleep and selects `s2idle_keep_d0=Y` in the existing Wi-Fi startup script.
+
+The kernel ABI stays unchanged. Three watched long cycles passed: 85.5,
+301.2, and 307.7 seconds between kernel entry and exit. No early modem
+wake, Wi-Fi trap, command timeout, UFS, PHY, PCI power, or kernel fault
+occurred. The CPU guard did not restart. Both SSH paths, association,
+registration, and small LAN gateway tests passed. Sleep power use remains
+unmeasured. Keep automatic suspend disabled.
+Signed COPR runtime build 11607007 passed all 58 package tests. Installation,
+RPM verification, and normal reboot passed. The startup service selected
+D0 `Y` without a manual write. Wi-Fi, both SSH paths, modem registration,
+Phosh, and protection services passed. No system service failed.
 The Wi-Fi driver applies and restores firmware sleep settings through Linux.
 The display wake helper waits for the user session to thaw.
 The runtime updates the existing `/usr/lib/clock-epoch` timestamp after a verified
