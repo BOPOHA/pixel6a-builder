@@ -314,6 +314,153 @@ startup. There were no failed system units. Modem registration and three
 small LAN gateway packets passed. The loaded Wi-Fi module matches the signed
 RPM. Device validation of the optional D0 mode remains required.
 
+## Wi-Fi cycle 22
+
+Cycle 22 used kernel 16, modem 17, runtime 28, and Wi-Fi 9.
+The optional D0 mode was enabled for this test. Firmware D3 ACK,
+endpoint D0 retention, and host-ready wake all ran.
+
+The modem wake GPIO caused IRQ `190` about 1.3 seconds after sleep began.
+The user confirmed that the screen woke before Power was pressed.
+Wi-Fi resumed without a command timeout or firmware trap. UFS, PHY,
+PCI power, and kernel error counts stayed at zero.
+
+This short sleep does not validate D0 mode for a 60-second interval.
+USB and Wi-Fi SSH, three small LAN gateway packets, and protection
+checks passed. The normal mode and original log level were restored.
+No recovery timer remains active. Automatic suspend remains disabled.
+
+## Wi-Fi cycle 23
+
+Cycle 23 repeated D0 mode with kernel 16, modem 17, runtime 28, and
+Wi-Fi 9. The normal firmware sleep settings remained active.
+About 157 seconds passed between Wi-Fi D3 ACK and resume.
+The screen stayed off until Power. The desktop returned in 2–3 seconds.
+
+Host-ready was sent. All firmware restore commands completed.
+Wi-Fi command timeout and firmware trap counts stayed at zero.
+UFS, PHY, PCI power, kernel fault, and warning counts stayed at zero.
+The modem completed its sleep handshake without an early wake.
+
+USB and Wi-Fi SSH, three small LAN gateway packets, and protection
+checks passed. The boot ID did not change. The recovery timer was stopped.
+The normal mode and original log level were restored.
+This is the first long D0 cycle to pass. Repeat long cycles before making
+this mode persistent. Automatic suspend remains disabled.
+
+## Wi-Fi cycles 24 and 25
+
+Both repeats used the same D0 mode. Modem IRQ `190` ended sleep early.
+Cycle 24 slept for about four seconds. Cycle 25 slept for about ten
+seconds. The user observed a short black screen in both tests.
+
+Wi-Fi resumed without a command timeout or firmware trap in both cycles.
+UFS, PHY, PCI power, kernel fault, and warning counts stayed at zero.
+USB and Wi-Fi checks passed. The recovery timers were stopped.
+The normal mode and original log level were restored.
+
+These short cycles do not complete the long sleep checks. Identify the
+modem wake message through the existing SIT reader before further repeats.
+Keep automatic suspend disabled. Do not suppress the modem wake IRQ.
+
+The optional receive metadata trace is available in signed modem tools
+`1.25.95-2`. COPR build
+[11606760](https://copr.fedorainfracloud.org/coprs/build/11606760) passed
+all 21 upstream tests and the actual metadata helper checks. The trace
+records time since boot, message type, message ID, and transaction token.
+It is disabled by default. It uses the existing SIT reader and does not
+record payloads or subscriber data.
+
+The signed upgrade and normal reboot passed. Modem registration,
+USB and Wi-Fi SSH, gateway traffic, and protection services passed.
+A temporary service setting enables the trace for the next watched test.
+D0 mode remains disabled. No persistent D0 setting was added.
+
+## Traced cycle 26
+
+The modem acknowledged indication filter `0x0928` and screen state
+`0x0902` before ModemManager released the sleep inhibitor.
+Modem IRQ `190` ended sleep about 4.6 seconds after Wi-Fi D3 ACK.
+No SIT indication or late response was recorded before resume.
+The first received responses belonged to the normal resume queries.
+This does not identify events on the other modem channels.
+
+Wi-Fi, UFS, PHY, PCI power, and kernel error counts stayed at zero.
+The CPU guard then hit its five-second watchdog after tasks restarted.
+Its fallback applied minimum CPU limits, and the guard restarted.
+This userspace fault occurred after the modem wake.
+
+An existing kernel debug site can record channel names and queue counts.
+Use this site for the next test. Do not add another SIT reader.
+
+## CPU sleep unit test, cycle 27
+
+The temporary unit stopped the CPU guard before sleep. This also stopped
+the modem services that require the guard. The screen woke early.
+This test cannot identify the modem wake cause in the normal service state.
+The unit was removed. Its RPM source changes were removed before publication.
+
+A normal reboot restored the CPU guard and all modem services.
+Wi-Fi association, three small LAN gateway packets, modem registration,
+and protection checks passed. No system units failed.
+
+Systemd pauses the service watchdog when it freezes the service cgroup.
+It resets the watchdog when it thaws the cgroup. A seven-second awake
+freeze and thaw kept the CPU guard and modem services active. The CPU
+guard PID did not change. Its restart count stayed at zero.
+CPU frequency limits stayed in place. Kernel thermal control stayed active.
+Test this method during sleep before adding it to the runtime RPM.
+
+## Traced cycle 28
+
+The revised CPU sleep unit used systemd `freeze` and `thaw`.
+The CPU guard kept the same PID and had no watchdog restart.
+All modem services stayed active. The temporary unit stopped correctly
+after wake and left the guard in the running state.
+
+The modem wake GPIO ended sleep about 2.4 seconds after Wi-Fi D3 ACK.
+The first received channel after wake was `oem_ipc1`, which carries GEMS.
+The next received channel was SIT. Its responses belonged to resume
+queries. Both SIT sleep commands were acknowledged before sleep.
+No SIT indication was recorded before wake.
+
+The first GEMS receive is a lead. Its header type is still unknown.
+It does not prove that GEMS caused the wake. An optional header trace
+is prepared in the modem daemon RPM. It uses the existing handler and
+records no payload. Identify the header before changing modem sleep policy.
+
+Wi-Fi command timeout and firmware trap counts stayed at zero.
+UFS, PHY, PCI power, kernel fault, and warning counts stayed at zero.
+USB and Wi-Fi SSH, three small gateway packets, modem registration,
+and protection checks passed. The recovery timer was stopped.
+Normal Wi-Fi mode and original log settings were restored.
+Automatic suspend remains disabled. The CPU unit is still temporary.
+
+## GEMS temperature requests, cycle 29
+
+The first GEMS message after wake was a temperature request, ID `0x0a`.
+It arrived about ten seconds after the preceding temperature request.
+The existing handler did not respond to these requests.
+The protocol defines an empty temperature response with the same token.
+This is a confirmed handler defect. Its role in early wake still needs
+a device test with the response fix.
+
+The screen woke early. The kernel sleep interval was about 5.6 seconds.
+The CPU guard kept the same PID and had no watchdog restart.
+All modem services stayed active. Wi-Fi, UFS, PHY, PCI power, and kernel
+error counts stayed at zero. Normal Wi-Fi mode was restored.
+
+The runtime RPM now contains the CPU freeze unit and its sleep dependency.
+It requires modem daemon `0.1.0-3`, which adds the temperature response.
+New userdata builds require runtime `1.0-29`.
+Signed modem daemon `0.1.0-3` passed all 44 package tests.
+Signed runtime `1.0-29` passed its package checks. Both were installed,
+and package verification passed. Normal reboot restored all services.
+The CPU sleep dependency came from the RPM without a temporary copy.
+USB and Wi-Fi SSH, modem registration, and protection checks passed.
+A watched sleep test of the response fix remains required.
+Keep automatic suspend disabled until long sleep tests pass repeatedly.
+
 ## Supported functions
 
 The checkpoint checked automatic startup and the four visible functions.
@@ -346,7 +493,7 @@ has not yet confirmed the function. Validation can find further faults.
 
 | Order | Area | Work type | Next step |
 | --- | --- | --- | --- |
-| 1 | Wi-Fi and system resume | Fix and test | Kernel 16, modem 17, and runtime 27 passed long suspend and Power wake with zero storage or PCI power errors. Wi-Fi had a command timeout and firmware trap, then recovered. Fix this resume fault and repeat shorter and longer physical wake tests. Keep automatic suspend disabled. |
+| 1 | Wi-Fi and system resume | Fix and test | One 157-second D0 cycle passed. Later cycles woke early through the modem GPIO. Cycle 29 identified an unanswered GEMS temperature request after wake. Test the defined response and the runtime CPU freeze unit. Repeat long cycles before making D0 mode persistent. Keep automatic suspend disabled. |
 | 2 | Battery and charging | Validate | Check unplugged use, 80% charge stop, 78% charge restart, and temperature limits. |
 | 3 | NFC repeat polling | Fix | Find the timeout cause. Repeat polling, card removal, and read-only data reading without a controller reset. |
 | 4 | RTC | Implement and validate | Add time setting and alarms. Set the boot time policy and test backup retention. |
