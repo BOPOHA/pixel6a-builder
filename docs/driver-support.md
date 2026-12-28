@@ -148,15 +148,46 @@ sets the connection idle before peer updates and returns PHY init errors.
 Signed COPR build `11603119` passed all four C test groups. The RPM
 signature passed on the host and phone. The kernel is installed. The
 normal rootless boot image passed header, compression, and AVB checks.
-Its UFS module matches the signed package. The phone sleep test remains
-required. Keep automatic suspend disabled.
+Its UFS module matches the signed package. Keep automatic suspend disabled.
 
 Modem 16 requires 30 ms of continuous idle after AP-active is lowered.
 The modem 15 log showed a real wake request about 15 ms after the sleep
 check completed. The new check keeps processing requests during this
 interval. The one-second limit and noirq check remain. Signed COPR build
 `11603130` passed all C test groups. RPM signature checks and installation
-passed on the phone. The phone sleep test remains required.
+passed on the phone.
+
+Kernel 15 and modem 16 passed RAM startup together. One sleep cycle had
+zero UFS, PHY, PCI power, Wi-Fi, and kernel fault errors. Modem IRQ `190`
+still caused early wake. Registration, Wi-Fi gateway traffic, and the
+protection services passed after wake. The loaded CP interface module
+matches the signed modem 16 RPM. Longer sleep and repeated wake tests
+remain required.
+
+The next test stopped ModemManager temporarily. The user reported early
+screen wake, but USB and Wi-Fi SSH did not return. The kernel log is not
+available. Recovery and restoration of ModemManager remain required.
+Stopping ModemManager can also turn off the radio, so this test does not
+isolate control-port traffic alone.
+
+Kernel 16 balances PHY initialization after full link-off sleep. The PHY
+can remain initialized with its power count at zero. The new link startup
+code releases that initialization before a fresh init call. The C test
+covers ten restarts and final cleanup. All four local C test groups pass.
+Signed COPR build `11604633` passed all four groups. The RPM signature
+passed on the host. The normal `make -B boot` target completed. The 64 MiB
+image passed header, compression, and AVB checks. Its initramfs UFS module
+matches the signed package. The image belongs to the host user. Phone
+tests remain required. Userdata and the installed boot slot were not
+changed during this test preparation.
+
+Runtime 27 selects the existing SIT quick suspend mode. Full mode removes
+and recreates the modem object. Quick mode keeps the control port open,
+reduces notifications before sleep, and restores them after wake. Calls
+and SMS remain outside that notification filter. All 58 local package
+tests pass. Signed COPR build `11604678` passed the same 58 tests. The RPM
+signature passed on the host. Installation and phone tests remain
+required.
 
 | Power fix | Signed COPR build |
 | --- | --- |
@@ -175,6 +206,8 @@ passed on the phone. The phone sleep test remains required.
 | CP ownership of PCI power, modem `7.3.0-15` | [11603062](https://copr.fedorainfracloud.org/coprs/build/11603062) |
 | Full GS101 PHY restart, kernel `7.3.0-15` | [11603119](https://copr.fedorainfracloud.org/coprs/build/11603119) |
 | Stable modem sleep transition, modem `7.3.0-16` | [11603130](https://copr.fedorainfracloud.org/coprs/build/11603130) |
+| Balanced GS101 PHY initialization, kernel `7.3.0-16` | [11604633](https://copr.fedorainfracloud.org/coprs/build/11604633) |
+| Quick SIT modem sleep, runtime `1.0-27` | [11604678](https://copr.fedorainfracloud.org/coprs/build/11604678) |
 
 ## Supported functions
 
@@ -208,7 +241,7 @@ has not yet confirmed the function. Validation can find further faults.
 
 | Order | Area | Work type | Next step |
 | --- | --- | --- | --- |
-| 1 | System suspend and resume | Fix and test | Kernel 14 removes fatal Hibern8 exit errors. PHY calibration and peer attribute errors remain. Modem 15 still wakes early from a real modem request. Test kernel 15 PHY restart and check the modem wake cause. Then repeat longer sleep and physical display wake. Keep automatic suspend disabled. |
+| 1 | System suspend and resume | Fix and test | Kernel 15 and modem 16 have zero storage and PCI power errors in one cycle. Modem IRQ `190` still wakes early. Recover the phone, test kernel 16 repeated PHY initialization and runtime 27 quick modem sleep, then repeat longer sleep and physical display wake. Keep automatic suspend disabled. |
 | 2 | Battery and charging | Validate | Check unplugged use, 80% charge stop, 78% charge restart, and temperature limits. |
 | 3 | NFC repeat polling | Fix | Find the timeout cause. Repeat polling, card removal, and read-only data reading without a controller reset. |
 | 4 | RTC | Implement and validate | Add time setting and alarms. Set the boot time policy and test backup retention. |
