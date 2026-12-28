@@ -458,8 +458,31 @@ Signed runtime `1.0-29` passed its package checks. Both were installed,
 and package verification passed. Normal reboot restored all services.
 The CPU sleep dependency came from the RPM without a temporary copy.
 USB and Wi-Fi SSH, modem registration, and protection checks passed.
-A watched sleep test of the response fix remains required.
 Keep automatic suspend disabled until long sleep tests pass repeatedly.
+
+## Long sleep with packaged fixes, cycle 30
+
+Cycle 30 used kernel 16, modem 17, runtime 29, Wi-Fi 9, and modem daemon 3.
+The optional Wi-Fi D0 mode was enabled only for the test.
+The kernel sleep interval was 85.5 seconds. The desktop returned in
+2.6 seconds after the Power instruction. No early modem wake was recorded.
+
+The CPU guard kept its PID and had no watchdog restart. Its RPM unit
+froze the guard before sleep and thawed it after wake. All modem services
+stayed active. The GEMS temperature request arrived 4.4 seconds after
+sleep exit. Both SIT sleep commands were acknowledged before sleep.
+No GEMS or SIT packet was recorded during sleep.
+
+Wi-Fi command timeout and firmware trap counts stayed at zero.
+UFS, PHY, PCI power, kernel fault, and warning counts stayed at zero.
+USB and Wi-Fi SSH, three small gateway packets, modem registration,
+and protection checks passed. The boot ID did not change.
+The recovery timer was stopped. Normal Wi-Fi mode and the original
+log settings were restored.
+
+This is the first long sleep pass with the packaged GEMS response fix
+and CPU sleep unit. Repeat two long cycles before making Wi-Fi D0 mode
+persistent. Automatic suspend remains disabled.
 
 ## Supported functions
 
@@ -472,11 +495,11 @@ applies to the listed function. Other functions remain open.
 | --- | --- | --- |
 | Boot, storage, and USB | Rootless image build, userdata boot, USB SSH, filesystem growth, relabeling, and slot confirmation pass. | Continue regression checks after kernel changes. |
 | Display, touch, and Settings | Native display and desktop pass. Earlier touch, brightness, and screen wake tests pass. The new image shows Settings. | Repeat display wake during suspend tests. |
-| Wi-Fi | Startup, association, routing, and transfers pass. Release 6 passed three short suspend-to-idle cycles. Release 8 passed one short cycle with modem release 12. Gateway traffic passes. No firmware trap occurred in these tests. | Test longer sleep and physical screen wake after the UFS fix. |
+| Wi-Fi | Startup, association, routing, and transfers pass. Release 9 D0 mode passed an 85-second sleep cycle with the packaged GEMS response fix. Desktop wake took 2.6 seconds. Gateway traffic passed. No command timeout or firmware trap occurred. | Repeat long cycles before making D0 mode persistent. Measure sleep power use. |
 | Battery and charging | Gauge startup and percentage reporting pass. The charge policy starts automatically. | Test unplugged use, the 80% stop and 78% restart thresholds, and temperature limits. |
 | NFC | Controller startup passes. Earlier target detection and two read-only ISO-DEP card data tests pass. | Find the repeat-poll timeout cause. Test repeated removal, polling, and reading. NDEF and card emulation are untested. |
 | RTC | The read-only RTC class and advancing time reads pass. Startup is automatic. `/dev/rtc0` is present. | Implement time setting, alarms, and boot time policy. Test backup retention. |
-| GPU and CPU | Display and GPU startup pass. Earlier GPU shader checks pass at a fixed clock. CPU protection runs. | Add and test dynamic clocks and power transitions. Keep the tested protection limits. |
+| GPU and CPU | Display and GPU startup pass. Earlier GPU shader checks pass at a fixed clock. CPU protection runs. The RPM sleep unit passed an 85-second cycle with no watchdog restart. | Add and test dynamic clocks and power transitions. Keep the tested protection limits. |
 | GNSS | GPIO, MCU wake, and an empty SSI header test pass. The boot check runs, then removes its test modules. | Implement firmware startup, payload reception, the Linux GNSS interface, gpsd support, and a satellite fix. |
 | Camera | Camera GPIO startup passes. Earlier PMIC sequence and clock audit tests pass. | Correct sensor clocks. Add supplies, sensor identification, CSI, ISP, and capture. |
 | Modem, calls, and SMS | Earlier LTE data, SMS sending and reception, and call speech in both directions pass. Earpiece and speaker volume follow the slider. Startup and registration pass on the new image. | Check IMS/VoLTE, 2G data, and long-term operation. The image has no carrier-specific APN profile. |
@@ -493,7 +516,7 @@ has not yet confirmed the function. Validation can find further faults.
 
 | Order | Area | Work type | Next step |
 | --- | --- | --- | --- |
-| 1 | Wi-Fi and system resume | Fix and test | One 157-second D0 cycle passed. Later cycles woke early through the modem GPIO. Cycle 29 identified an unanswered GEMS temperature request after wake. Test the defined response and the runtime CPU freeze unit. Repeat long cycles before making D0 mode persistent. Keep automatic suspend disabled. |
+| 1 | Wi-Fi and system resume | Repeat and measure | The packaged GEMS response fix and CPU sleep unit passed an 85-second D0 cycle. No early modem wake, Wi-Fi fault, storage fault, or watchdog restart occurred. Desktop wake took 2.6 seconds. Repeat two long cycles before making D0 mode persistent. Then measure sleep power use. Keep automatic suspend disabled. |
 | 2 | Battery and charging | Validate | Check unplugged use, 80% charge stop, 78% charge restart, and temperature limits. |
 | 3 | NFC repeat polling | Fix | Find the timeout cause. Repeat polling, card removal, and read-only data reading without a controller reset. |
 | 4 | RTC | Implement and validate | Add time setting and alarms. Set the boot time policy and test backup retention. |
