@@ -253,7 +253,8 @@ vendor boot were unchanged.
 
 Normal reboot passed. The installed boot image, root kernel image, and
 loaded modem/UFS modules match the verified packages. Slot `a` is
-confirmed. No startup jobs or failed system units remain. Modem, RTC,
+confirmed. The user confirmed that the desktop is visible after normal
+reboot. No startup jobs or failed system units remain. Modem, RTC,
 GNSS, vibration, audio, CPU protection, and charging services are active.
 USB SSH, Wi-Fi SSH, registration state 8, and three small Wi-Fi gateway
 packets passed. No test recovery timer remains. The power checkpoint is
