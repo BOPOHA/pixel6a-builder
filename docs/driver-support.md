@@ -242,14 +242,23 @@ modem and UFS module build notes match the signed packages. RPM
 verification found only expected generated depmod index changes. No test
 recovery timer remains. Runtime 28 requires kernel 16 and modem 17. The
 builder now requires kernel 16 and runtime 28. This preserves the tested
-package set in later builds. The installed boot slot still needs kernel
-16 before normal boot and slot confirmation can pass.
+package set in later builds.
 
 Signed runtime 28 build `11606405` passed all 58 package tests. Signature
 verification and installation passed on the phone. Hardware services
-remain active. The tested kernel 16 boot image is staged and verified.
-The previous `boot_a` image is backed up on the phone and host. This
-checkpoint can preserve the current userdata. Existing local userdata
+remain active. The tested kernel 16 boot image was installed in `boot_a`.
+Its readback SHA-256 matches the tested image. Read-only access was
+restored. The previous image is backed up on the host. Userdata and
+vendor boot were unchanged.
+
+Normal reboot passed. The installed boot image, root kernel image, and
+loaded modem/UFS modules match the verified packages. Slot `a` is
+confirmed. No startup jobs or failed system units remain. Modem, RTC,
+GNSS, vibration, audio, CPU protection, and charging services are active.
+USB SSH, Wi-Fi SSH, registration state 8, and three small Wi-Fi gateway
+packets passed. No test recovery timer remains. The power checkpoint is
+now persistent. The known Wi-Fi resume timeout and firmware trap still
+need repair. Keep automatic suspend disabled. Existing local userdata
 images must be rebuilt before a full `make flash` operation.
 
 | Power fix | Signed COPR build |
