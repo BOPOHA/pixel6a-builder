@@ -117,8 +117,46 @@ USB is not the cause of this fault. Dynamic debug showed normal UFS
 clock-gating exits working before system sleep. The failure occurred
 during storage resume after VCC was restored. Kernel 13 adds the GS101
 VCC supply delay. Modem 14 checks pending host wake requests and reserved
-messages before sleep. Local C checks pass. Signed builds and phone tests
-remain required. Keep automatic suspend disabled.
+messages before sleep. Local C checks and both signed COPR builds pass.
+Both RPMs passed signed installation on the phone. Kernel 13 and modem 14
+passed RAM startup. One system sleep cycle still reported five UFS power
+and link error lines. Modem IRQ `190` caused early wake. The IRQ handler
+read a real modem wake request. PCI power errors, Wi-Fi traps, and kernel
+faults stayed at zero. The desktop, Wi-Fi, and registration recovered.
+
+The stock GS101 driver sets system storage sleep to `UFS_PM_LVL_5`.
+This uses full device power-off and link-off, then full initialization on
+wake. The native driver had kept the core Hibern8 default. Kernel 14
+selects the stock system mode in GS101 initialization. Runtime idle keeps
+its current mode. All three C test groups passed in signed COPR build
+`11603055`. The signed RPM passed installation. The normal `make -B boot`
+build passed image checks. RAM startup passed. The phone reported system
+mode 5 and runtime mode 3. One sleep cycle removed the fatal Hibern8 exit
+errors. It still had one peer attribute error and three PHY calibration
+error lines. Modem IRQ `190` caused early wake. Wi-Fi and registration
+recovered.
+
+Modem 15 gives the CP interface ownership of endpoint PCI power during
+suspend-to-idle. Signed COPR build `11603062` passed its C test groups.
+The signed RPM passed installation and RAM startup on kernel 14.
+One separate sleep cycle still woke early from IRQ `190`. The handler
+read a real modem wake request. PCI power errors stayed zero. The same
+UFS errors remained. Wi-Fi and registration recovered.
+
+Kernel 15 defers PHY power-on to full GS101 link initialization. It also
+sets the connection idle before peer updates and returns PHY init errors.
+Signed COPR build `11603119` passed all four C test groups. The RPM
+signature passed on the host and phone. The kernel is installed. The
+normal rootless boot image passed header, compression, and AVB checks.
+Its UFS module matches the signed package. The phone sleep test remains
+required. Keep automatic suspend disabled.
+
+Modem 16 requires 30 ms of continuous idle after AP-active is lowered.
+The modem 15 log showed a real wake request about 15 ms after the sleep
+check completed. The new check keeps processing requests during this
+interval. The one-second limit and noirq check remain. Signed COPR build
+`11603130` passed all C test groups. RPM signature checks and installation
+passed on the phone. The phone sleep test remains required.
 
 | Power fix | Signed COPR build |
 | --- | --- |
@@ -131,6 +169,12 @@ remain required. Keep automatic suspend disabled.
 | GS101 reference-clock stop control, kernel `7.3.0-12` | [11602955](https://copr.fedorainfracloud.org/coprs/build/11602955) |
 | Modem power work completion, modem `7.3.0-13` | [11602956](https://copr.fedorainfracloud.org/coprs/build/11602956) |
 | Persistent dependency update, runtime `1.0-26` | [11602958](https://copr.fedorainfracloud.org/coprs/build/11602958) |
+| GS101 VCC supply delay, kernel `7.3.0-13` | [11603019](https://copr.fedorainfracloud.org/coprs/build/11603019) |
+| Pending host wake requests, modem `7.3.0-14` | [11603020](https://copr.fedorainfracloud.org/coprs/build/11603020) |
+| Stock GS101 system storage sleep mode, kernel `7.3.0-14` | [11603055](https://copr.fedorainfracloud.org/coprs/build/11603055) |
+| CP ownership of PCI power, modem `7.3.0-15` | [11603062](https://copr.fedorainfracloud.org/coprs/build/11603062) |
+| Full GS101 PHY restart, kernel `7.3.0-15` | [11603119](https://copr.fedorainfracloud.org/coprs/build/11603119) |
+| Stable modem sleep transition, modem `7.3.0-16` | [11603130](https://copr.fedorainfracloud.org/coprs/build/11603130) |
 
 ## Supported functions
 
@@ -164,7 +208,7 @@ has not yet confirmed the function. Validation can find further faults.
 
 | Order | Area | Work type | Next step |
 | --- | --- | --- | --- |
-| 1 | System suspend and resume | Fix and test | Kernel 12 still has the UFS resume fault. Modem IRQ `190` causes early wake with or without USB. Test the GS101 VCC supply delay and pending host-request checks. Then repeat longer sleep and physical display wake. Keep automatic suspend disabled. |
+| 1 | System suspend and resume | Fix and test | Kernel 14 removes fatal Hibern8 exit errors. PHY calibration and peer attribute errors remain. Modem 15 still wakes early from a real modem request. Test kernel 15 PHY restart and check the modem wake cause. Then repeat longer sleep and physical display wake. Keep automatic suspend disabled. |
 | 2 | Battery and charging | Validate | Check unplugged use, 80% charge stop, 78% charge restart, and temperature limits. |
 | 3 | NFC repeat polling | Fix | Find the timeout cause. Repeat polling, card removal, and read-only data reading without a controller reset. |
 | 4 | RTC | Implement and validate | Add time setting and alarms. Set the boot time policy and test backup retention. |
