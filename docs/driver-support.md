@@ -519,6 +519,49 @@ and protection services passed. The CPU guard had no restart. No startup
 job or failed system service remained. The RPM CPU sleep dependency was
 present. The test tracing files were removed before reboot.
 
+## Unplugged Wi-Fi power check
+
+The 29 December 2026 test uses kernel 16, modem 17, Wi-Fi 9, and runtime 33.
+USB online is zero. Wi-Fi power save is on. Runtime keeps the tested D0
+setting. The installed systemd configuration selects `freeze`.
+
+The test records gauge charge counter, voltage, current, capacity, and
+temperature before and after a watched sleep cycle. The gauge exports
+charge counter in microampere-hours and voltage in microvolts. Whole-cycle
+average current in milliamperes is charge used times 3.6 divided by elapsed
+seconds. Average power in milliwatts is that current times average volts.
+The estimate includes preparation and resume. Counter resolution and the
+single cycle limit its precision. No SSH traffic is sent during sleep.
+
+The first two helpers started `suspend.target` directly. This bypassed
+logind and its ModemManager sleep notice. Their short cycles do not
+qualify normal suspend. The corrected helper requests sleep through
+logind and waits for both `PrepareForSleep` notices.
+
+The corrected whole cycle lasted 708.565 seconds. The kernel sleep interval
+was 707.914 seconds. The user confirmed that the screen woke before Power.
+The modem wake GPIO became active at the end of the interval. Wi-Fi resumed
+its retained D0 state without a timeout. No system service failed. The CPU
+guard had no restart. The boot ID stayed unchanged.
+
+Gauge charge use was 48000 microampere-hours. The coarse whole-device
+estimate is 244 mA and 1.02 W. USB stayed disconnected. This estimate is
+not Wi-Fi-only power. It needs repeat measurements. Monotonic time kept
+advancing during this kernel's sleep cycle.
+
+Kernel 16 has CPU idle and idle tick suppression disabled. The phone has
+no CPU idle driver, although its Device Tree has idle-state nodes. The
+kernel package also checks that CPU idle is disabled. CPU idle and timer
+changes therefore need a separate kernel test. Keep the tested Wi-Fi D0
+setting and automatic suspend disabled. Identify the later modem wake
+message before changing notification policy.
+
+A 605.212-second test passed Bluetooth discovery, ten Wi-Fi scans, thirty
+LAN echo replies, and sixty Bluetooth state checks. Wi-Fi stayed connected
+at 5200 MHz. Discovery stopped correctly. The CPU guard had no restart,
+and no system service failed. This checks discovery with 5 GHz Wi-Fi.
+Headset traffic, 2.4 GHz Wi-Fi, and access point mode remain untested.
+
 ## Supported functions
 
 The checkpoint checked automatic startup and the four visible functions.

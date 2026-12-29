@@ -20,8 +20,8 @@ replace a physical audio, display, tag, or vibration test.
 | Camera | Added the manual camera test RPM to userdata. Repeated clock and PMIC tests on kernel 16. The PMIC test restored all output state. All four CIS clocks still report 24.576 MHz. No checked parent gives exact 24 or 26 MHz. | Correct clock control before sensor startup. Add supplies, sensor identification, CSI, ISP, and capture. |
 | GPU | Repeated the signed Mesa shader check twenty times. The fixed 151 MHz operating point remains active. The desktop stays available. | Implement checked dynamic rates, voltage and thermal control, and GPU power transitions. |
 | CPU and thermal control | The CPU guard remains active. The earlier packaged sleep fix passed three long cycles without a watchdog restart. | Qualify further operating points and thermal response. Keep the current limits until these tests pass. |
-| Wi-Fi | Association and small LAN gateway checks pass. Earlier watched D0 sleep cycles lasted 85.5, 301.2, and 307.7 seconds without Wi-Fi, modem PCI, UFS, or kernel faults. | Measure sleep power use. Test other Wi-Fi modes and long Bluetooth traffic at the same time. |
-| Bluetooth | Controller startup and a two-minute discovery test pass. Wi-Fi stays connected. Earlier user tests passed mouse input and headset media audio. | Test headset microphone input, call routing, keyboard input, and long audio traffic with Wi-Fi. |
+| Wi-Fi | Ten-minute Bluetooth discovery with ten Wi-Fi scans and thirty LAN echo replies passes at 5 GHz. Association and small LAN gateway checks pass. Earlier watched D0 sleep cycles lasted 85.5, 301.2, and 307.7 seconds without Wi-Fi, modem PCI, UFS, or kernel faults. | Reduce whole-device sleep power. Identify the later wake message. Test other Wi-Fi modes and headset traffic. |
+| Bluetooth | Controller startup and ten-minute discovery with Wi-Fi scans and LAN echo replies pass. Wi-Fi stays connected. Earlier user tests passed mouse input and headset media audio. | Test headset microphone input, call routing, keyboard input, and long audio traffic with Wi-Fi. |
 | Battery and charging | Gauge reporting and charge policy remain active. At 99 percent and about 30.6 C, charging is inhibited as expected. | Test USB removal, the 80 percent stop and 78 percent restart thresholds, temperature limits, and sleep power use. |
 | Display and touch | Phosh and phoc remain active. The backlight interface is present. Earlier user tests passed touch, brightness, and screen wake. | Repeat physical display wake and input checks after the next image flash. |
 | Audio and amplifiers | All 69 AOC services are present. Factory calibration and speaker protection remain verified. Earlier user tests passed speakers, browser microphone input, call speech, and call volume. | Test Bluetooth call routing and headset microphone input. No audio was recorded during this review. |
@@ -132,3 +132,30 @@ Four automatic timer runs checked all five readings and selected charge
 inhibit at 98 percent. Both SSH paths, Phosh, modem registration, and
 protection services passed. No system service failed. Physical charge
 current and USB removal tests remain open.
+
+## USB-free sleep measurement, 29 December 2026
+
+Kernel 16, modem 17, Wi-Fi 9, and runtime 33 passed a 708.565-second
+whole cycle through logind. Both sleep notices passed. Wi-Fi resumed D0
+without a timeout. The CPU guard had no restart. The boot ID stayed
+unchanged, and no system service failed. The user confirmed an early
+screen wake. A modem wake GPIO request was recorded around resume.
+Its message needs identification before notification policy changes.
+
+The gauge used 48000 microampere-hours. This gives a coarse whole-device
+estimate of 244 mA and 1.02 W. USB stayed disconnected. CPU idle and idle
+tick suppression are disabled in the kernel. The phone has no CPU idle
+driver. These functions need a separate kernel test. Automatic suspend
+remains disabled.
+
+The first two measurement helpers started `suspend.target` directly and
+bypassed logind. They did not send ModemManager its sleep notice. Their
+short cycles are invalid for normal-suspend qualification. The corrected
+helper uses logind and waits for its resume notice. This helper correction
+did not change the installed driver RPMs.
+
+The ten-minute Wi-Fi and Bluetooth check lasted 605.212 seconds. All ten
+Wi-Fi scans, thirty LAN echo replies, and sixty Bluetooth checks passed.
+Wi-Fi stayed connected at 5200 MHz. Discovery stopped correctly. The CPU
+guard had no restart, and no system service failed. Headset traffic,
+2.4 GHz Wi-Fi, and access point mode remain open.

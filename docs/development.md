@@ -472,3 +472,19 @@ The initial `Invalid sparse file format at header magic` message is expected
 for the raw ext4 image. Fastboot then sends sparse chunks.
 If a transfer fails, keep the phone in Fastboot mode and run `make flash` again.
 Wait for SELinux relabeling and the automatic restart on first boot.
+
+## Sleep test entry
+
+Use `systemctl suspend` on the phone. This uses logind and sends the sleep
+notice to ModemManager before kernel sleep. Starting `suspend.target`
+directly bypasses this notice and does not test the normal desktop path.
+
+`systemctl suspend` returns before the full sleep cycle ends. A measurement
+helper must subscribe to logind's `PrepareForSleep` signal before it requests
+sleep. Record the final readings only after the false resume notice.
+Keep Wi-Fi SSH idle during a watched USB-free test. The current RTC has
+no wake alarm, so the user must be available to press Power.
+
+See [the USB-free test result](driver-support.md#unplugged-wi-fi-power-check)
+for timing, the power estimate, and the remaining CPU idle and modem wake
+checks. Keep the tested Wi-Fi D0 setting and automatic suspend disabled.
