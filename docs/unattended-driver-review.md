@@ -112,3 +112,23 @@ files have been checked. Repeat the physical tests after this flash.
 Temporary test logs and generated video remain under `build/night/` on the
 build host. They are ignored by Git. No SSH key, proprietary blob, phone
 number, SIM record, card payload, or audio recording was committed.
+
+## Charge policy polishing, 29 December 2026
+
+Runtime release 33 corrects missing checks in the timer. It checks battery
+presence, health, voltage, capacity, and temperature before it permits
+charging. Read errors select charge inhibit. A control write or readback
+failure requests inhibit and reports failure. Manual and timer controls
+use one lock. Charging stops at 80 percent and restarts at 78 percent.
+
+Fourteen policy tests and the candidate device test pass. Signed COPR build
+[11609055](https://copr.fedorainfracloud.org/coprs/build/11609055) passes all
+79 runtime tests. Host and phone signature checks pass. Physical charge
+current, USB removal, and threshold tests remain open. The earlier runtime
+32 results above keep their original checkpoint versions.
+
+The installed signed runtime 33 RPM passed verification and normal reboot.
+Four automatic timer runs checked all five readings and selected charge
+inhibit at 98 percent. Both SSH paths, Phosh, modem registration, and
+protection services passed. No system service failed. Physical charge
+current and USB removal tests remain open.

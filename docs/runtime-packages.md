@@ -1,7 +1,7 @@
 # Pixel 6a runtime packages
 
 Current versions are `7.3.0` for the kernel and external drivers,
-`1.0-2.fc45` for boot support, and `1.0-32.fc45` for runtime. Runtime modules use
+`1.0-2.fc45` for boot support, and `1.0-33.fc45` for runtime. Runtime modules use
 `1.0-2.fc45`. Kernel release 16 is required for the tested GS101 UFS
 sleep sequence. The exact kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. Historical release numbers below record
@@ -14,7 +14,7 @@ The image build does not use the private Python exporter or old modules.
 | Package | Function |
 | --- | --- |
 | `pixel6a-boot-support >= 1.0-2` | Initramfs USB networking, SSH diagnostics, root checks, and firmware loading rules. |
-| `pixel6a-runtime >= 1.0-32` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, modem startup, and call audio routes. |
+| `pixel6a-runtime >= 1.0-33` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, modem startup, and call audio routes. |
 | `pixel6a-aoc >= 7.3.0-3` | AOC services and the native modem receive-volume control. |
 | `pixel6a-amplifiers >= 7.3.0-2` | Protected speaker drivers and native modem call endpoints on the AOC card. |
 | `pixel6a-modem >= 7.3.0-17` | S5123 kernel ports, stock input reader, and firmware boot client. |
@@ -30,7 +30,7 @@ The image build does not use the private Python exporter or old modules.
 | `pixel6a-gstreamer-v4l2 >= 1.28.10-3` | Video Player launcher and GStreamer 1.28.10 seek fix. |
 | `pixel6a-phosh-gdk >= 3.24.52-5` | Phosh GDK settings for the tested kernel and GTK version. |
 
-Runtime `1.0-32` requires kernel `7.3.0-16`, modem `7.3.0-17`,
+Runtime `1.0-33` requires kernel `7.3.0-16`, modem `7.3.0-17`,
 Wi-Fi `7.3.0-9`, and modem daemon `0.1.0-3` or later. These RPMs correct
 the GS101 UFS sleep sequence, balance PHY initialization, complete the
 modem quiet wait, and reply to GEMS temperature requests. Runtime keeps
@@ -52,6 +52,20 @@ The display wake helper waits for the user session to thaw.
 The runtime updates the existing `/usr/lib/clock-epoch` timestamp after a verified
 runtime upgrade. This prevents an immediate reboot from using a clock
 value older than the new RPM signature. It does not replace RTC or NTP.
+
+## Charge policy update
+
+Runtime release 33 checks battery presence, health, voltage, capacity, and
+temperature on each timer run. Missing, unreadable, or invalid readings
+select charge inhibit. A control write or readback failure requests inhibit
+and reports failure. The helper serializes manual and timer controls.
+
+Charging stops at 80 percent and restarts at 78 percent. At 79 percent,
+the selected state is kept. The existing 10 through less than 40 C and
+3.0 through 4.45 V limits remain in use. Fourteen regression tests pass.
+Signed COPR build [11609055](https://copr.fedorainfracloud.org/coprs/build/11609055)
+passed all 79 runtime tests. Host and phone signatures passed. Physical
+charge current, USB removal, and threshold tests remain open.
 
 ## RTC and GNSS update
 
@@ -412,3 +426,9 @@ Old COPR builds are removed after the successful full rebuild.
 The source and earlier release history remain in Git.
 
 See [driver checks](driver-support.md) for device results and open tests.
+
+The installed signed runtime 33 RPM passed verification and normal reboot.
+Four automatic timer runs checked all five readings and selected charge
+inhibit at 98 percent. Both SSH paths, Phosh, modem registration, and
+protection services passed. No system service failed. Physical charge
+current and USB removal tests remain open.
