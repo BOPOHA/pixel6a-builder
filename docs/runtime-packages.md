@@ -1,7 +1,7 @@
 # Pixel 6a runtime packages
 
 Current versions are `7.3.0` for the kernel and external drivers,
-`1.0-2.fc45` for boot support, and `1.0-30.fc45` for runtime. Runtime modules use
+`1.0-2.fc45` for boot support, and `1.0-32.fc45` for runtime. Runtime modules use
 `1.0-2.fc45`. Kernel release 16 is required for the tested GS101 UFS
 sleep sequence. The exact kernel ABI is
 `7.3.0-pixel6a.fc45.aarch64`. Historical release numbers below record
@@ -14,21 +14,23 @@ The image build does not use the private Python exporter or old modules.
 | Package | Function |
 | --- | --- |
 | `pixel6a-boot-support >= 1.0-2` | Initramfs USB networking, SSH diagnostics, root checks, and firmware loading rules. |
-| `pixel6a-runtime >= 1.0-30` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, modem startup, and call audio routes. |
+| `pixel6a-runtime >= 1.0-32` | Hardware settings, protected startup, desktop helpers, boot slot confirmation, GNSS checks, RTC, modem startup, and call audio routes. |
 | `pixel6a-aoc >= 7.3.0-3` | AOC services and the native modem receive-volume control. |
 | `pixel6a-amplifiers >= 7.3.0-2` | Protected speaker drivers and native modem call endpoints on the AOC card. |
 | `pixel6a-modem >= 7.3.0-17` | S5123 kernel ports, stock input reader, and firmware boot client. |
 | `pixel6a-modem-daemon >= 0.1.0-3` | RFS, GEMS temperature responses, radio extension, and GIPC file services. |
 | `pixel6a-modem-tools` and `libsamsung-sit >= 0.1.0-3` | SIT ModemManager and the tested SIM decoder. |
-| `pixel6a-rtc >= 7.3.0-2` | The tested S2MPG10 read-only RTC class. Kernel release 5 or later is required. |
+| `pixel6a-rtc >= 7.3.0-3` | S2MPG10 time reads and checked UTC writes. Runtime sets boot time and synchronizes the RTC after NTP. Alarms remain unsupported. |
 | `pixel6a-vibration >= 7.3.0-9` | Bounded CS40L26 force feedback. Runtime owns firmware extraction, startup, and input permissions. |
-| `pixel6a-gnss >= 7.3.0-5` | GPIO and supply control, MCU wake, and one bounded SSI header check. Firmware startup and satellite reception remain open. |
+| `pixel6a-gnss >= 7.3.0-6` | GPIO and supply control, MCU wake, and one bounded SSI header check. Firmware startup and satellite reception remain open. |
+| `pixel6a-camera >= 7.3.0-3` | Manual sensor clock checks and the bounded camera PMIC test. Capture remains unsupported. |
+| `neard-tools` | The `nfctool` command for NFC controller tests. |
 | `pixel6a-runtime-modules >= 1.0-2` | Seven source-built helper modules, checked Device Tree sources, and the GPU shader check. |
 | `pixel6a-mfc` | GS101 H.264 decoder and startup service. |
 | `pixel6a-gstreamer-v4l2 >= 1.28.10-3` | Video Player launcher and GStreamer 1.28.10 seek fix. |
 | `pixel6a-phosh-gdk >= 3.24.52-5` | Phosh GDK settings for the tested kernel and GTK version. |
 
-Runtime `1.0-30` requires kernel `7.3.0-16`, modem `7.3.0-17`,
+Runtime `1.0-32` requires kernel `7.3.0-16`, modem `7.3.0-17`,
 Wi-Fi `7.3.0-9`, and modem daemon `0.1.0-3` or later. These RPMs correct
 the GS101 UFS sleep sequence, balance PHY initialization, complete the
 modem quiet wait, and reply to GEMS temperature requests. Runtime keeps
@@ -50,6 +52,22 @@ The display wake helper waits for the user session to thaw.
 The runtime updates the existing `/usr/lib/clock-epoch` timestamp after a verified
 runtime upgrade. This prevents an immediate reboot from using a clock
 value older than the new RPM signature. It does not replace RTC or NTP.
+
+## RTC and GNSS update
+
+Runtime release 31 reads RTC before `time-set.target` and `sysinit.target`.
+It moves system time forward only. The RTC write option is enabled by the
+RPM startup service. A timer writes hardware UTC only after NTP reports
+synchronization. The signed RTC release 3 and runtime release 31 passed
+installation and normal reboot. Runtime release 32 also requires GNSS
+release 6 for both SSI header length checks. Its signed RPM passed all
+65 package tests. Runtime 32 and GNSS 6 passed installation and normal
+reboot. Both SSH paths and all checked hardware services remained active.
+
+Userdata now includes the manual camera test package and `neard-tools`.
+These packages supply test commands. They do not enable camera capture
+or run NFC polling at startup. The image build still needs no local
+firmware files. See the [unattended review](unattended-driver-review.md).
 
 ## Configuration ownership
 

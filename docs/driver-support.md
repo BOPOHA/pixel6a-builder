@@ -1,5 +1,9 @@
 # Pixel 6a driver checks
 
+See the [unattended review](unattended-driver-review.md) for the
+29 December 2026 device tests, RTC and GNSS fixes, and remaining work.
+The image checkpoints below keep their original package versions.
+
 ## Current image test
 
 Checkpoint date: 27 December 2026. The normal `make clean`, `make build`,
@@ -528,16 +532,16 @@ applies to the listed function. Other functions remain open.
 | Display, touch, and Settings | Native display and desktop pass. Earlier touch, brightness, and screen wake tests pass. The new image shows Settings. | Repeat display wake during suspend tests. |
 | Wi-Fi | Startup, association, routing, and transfers pass. Release 9 D0 mode passed three long sleep cycles: 85.5, 301.2, and 307.7 seconds. No command timeout or firmware trap occurred. Runtime 30 selects the tested setting. | Measure sleep power use. Test other Wi-Fi modes and long Bluetooth coexistence. |
 | Battery and charging | Gauge startup and percentage reporting pass. The charge policy starts automatically. | Test unplugged use, the 80% stop and 78% restart thresholds, and temperature limits. |
-| NFC | Controller startup passes. Earlier target detection and two read-only ISO-DEP card data tests pass. | Find the repeat-poll timeout cause. Test repeated removal, polling, and reading. NDEF and card emulation are untested. |
-| RTC | The read-only RTC class and advancing time reads pass. Startup is automatic. `/dev/rtc0` is present. | Implement time setting, alarms, and boot time policy. Test backup retention. |
+| NFC | Controller startup, target detection, and two read-only ISO-DEP data tests pass. Thirty standalone polling cycles also pass. Twenty cycles kept the controller powered. | Repeat physical tag removal and reading. The earlier timeout with neard active remains unexplained. NDEF and card emulation are untested. |
+| RTC | Time reads and checked UTC writes pass with RTC release 3. Runtime release 31 advances boot time from RTC and synchronizes hardware time after NTP. Normal reboot passes. | Implement alarms. Test backup retention and wake alarms. |
 | GPU and CPU | Display and GPU startup pass. Earlier GPU shader checks pass at a fixed clock. CPU protection runs. The RPM sleep unit passed three long cycles with no watchdog restart. | Add and test dynamic clocks and power transitions. Keep the tested protection limits. |
-| GNSS | GPIO, MCU wake, and an empty SSI header test pass. The boot check runs, then removes its test modules. | Implement firmware startup, payload reception, the Linux GNSS interface, gpsd support, and a satellite fix. |
-| Camera | Camera GPIO startup passes. Earlier PMIC sequence and clock audit tests pass. | Correct sensor clocks. Add supplies, sensor identification, CSI, ISP, and capture. |
+| GNSS | GPIO, MCU wake, and an empty SSI header test pass. Release 6 checks both receive header lengths. The boot check restores state and removes its modules. | Implement firmware startup, payload reception, the Linux GNSS interface, gpsd support, and a satellite fix. |
+| Camera | GPIO startup and PMIC restoration pass. Kernel 16 clock checks still show 24.576 MHz on all four CIS outputs. No checked parent gives exact 24 or 26 MHz. | Correct sensor clocks. Add supplies, sensor identification, CSI, ISP, and capture. |
 | Modem, calls, and SMS | Earlier LTE data, SMS sending and reception, and call speech in both directions pass. Earpiece and speaker volume follow the slider. Startup and registration pass on the new image. | Check IMS/VoLTE, 2G data, and long-term operation. The image has no carrier-specific APN profile. |
 | Audio | Speaker playback, volume keys, browser microphone input, and native call audio pass. Protection is active. All 69 AOC services are present. | Test Bluetooth call routing and headset microphone input. |
 | Vibration and ringtone | The user confirmed ringtone and a 100 ms incoming-call vibration. Firmware extraction, motor startup, and feedback integration pass. | Test full vibration gain and suspend. The tested gain limit is ten percent. |
-| Bluetooth | Earlier mouse input and headset media audio pass. Controller startup passes on the new image. | Test headset microphone input, call routing, keyboard input, and coexistence with Wi-Fi. |
-| Video | Earlier H.264 decoding and seeking pass. The decoder and private GStreamer package are included. | Test longer clips and suspend. Other hardware codecs are untested. |
+| Bluetooth | Earlier mouse input and headset media audio pass. Controller startup and two-minute discovery pass. Wi-Fi remains connected. | Test headset microphone input, call routing, keyboard input, and coexistence with Wi-Fi. |
+| Video | H.264 decoding and seeking pass. A ten-minute 1080p hardware decode passed all 18000 frames. | Test suspend and other hardware codecs. Repeat long playback through the desktop app. |
 
 ## Fix order
 
@@ -549,13 +553,13 @@ has not yet confirmed the function. Validation can find further faults.
 | --- | --- | --- | --- |
 | 1 | System sleep power use | Measure | Three long Wi-Fi D0 cycles passed with the packaged GEMS response and CPU sleep fixes. No early modem wake, Wi-Fi fault, storage fault, or watchdog restart occurred. Runtime 30 selects this setting. Measure sleep power use before enabling automatic suspend. |
 | 2 | Battery and charging | Validate | Check unplugged use, 80% charge stop, 78% charge restart, and temperature limits. |
-| 3 | NFC repeat polling | Fix | Find the timeout cause. Repeat polling, card removal, and read-only data reading without a controller reset. |
-| 4 | RTC | Implement and validate | Add time setting and alarms. Set the boot time policy and test backup retention. |
+| 3 | NFC tag reading | Validate | Thirty standalone polls pass. Repeat tag removal and read-only data reading without a controller reset. Check daemon ownership if the earlier timeout returns. |
+| 4 | RTC alarms and retention | Implement and validate | Time setting and boot time policy pass. Add alarm IRQ support, then test wake alarms and backup retention. |
 | 5 | GPU and CPU power control | Implement and validate | Add dynamic clocks and test power transitions with the protection limits active. |
 | 6 | GNSS | Implement | Start firmware, receive payloads, add the Linux GNSS interface and gpsd support, then obtain a satellite fix. |
 | 7 | Camera | Implement | Select correct sensor clocks. Add supplies and identification, then CSI, ISP, and capture. |
 | 8 | Modem carrier functions | Validate | Check IMS/VoLTE, 2G data, and long-term operation. Add support where these tests find a gap. |
-| 9 | Remaining physical tests | Validate | Check Bluetooth headset microphone and calls, keyboard input, full vibration gain, and longer H.264 clips. |
+| 9 | Remaining physical tests | Validate | Check Bluetooth headset microphone and calls, keyboard input, full vibration gain, and long desktop video playback. |
 
 Power transitions also need display, Bluetooth, audio, vibration, and
 modem checks. Keep automatic suspend disabled until sleep power use and
