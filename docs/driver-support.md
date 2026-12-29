@@ -571,6 +571,38 @@ at 5200 MHz. Discovery stopped correctly. The CPU guard had no restart,
 and no system service failed. This checks discovery with 5 GHz Wi-Fi.
 Headset traffic, 2.4 GHz Wi-Fi, and access point mode remain untested.
 
+## Idle tick suppression trial
+
+The local kernel enables `CONFIG_NO_HZ_IDLE=y` and keeps CPU idle disabled.
+Kernel and module compilation, four UFS test groups, and RAM boot pass.
+Thirty-five checked public layout values match kernel 16. No old export
+is removed or changed. Phosh, modem registration, Wi-Fi scans, small LAN
+transfers, Bluetooth discovery, and protection startup pass.
+
+The USB-free whole cycle lasted 2667.245 seconds. It completed the requested
+five minutes, then woke before the user's later Power press. The kernel
+recorded modem wake IRQ 190 before the modem GPIO handler and resume.
+The modem sleep handshake took 32 ms. Wi-Fi restored D0 without a timeout.
+The boot ID stayed unchanged. The CPU guard had no restart.
+
+Gauge charge use was 160000 microampere-hours. The coarse whole-cycle
+estimate was 216 mA and 0.88 W. This is lower than the earlier 244 and
+257 mA samples. Different durations and temperatures limit the comparison.
+It does not qualify low-power operation. The eight ARM timer IRQ changes
+were 580, 434, 459, 663, 9149, 7268, 10016, and 3154. CPU idle and the modem
+wake message remain open. Keep automatic suspend disabled.
+
+Two temporary test services failed during resume. Their recovery timer had
+expired during sleep. Reboot was refused while suspend was still active.
+The helper then failed to stop the expired timer. Both sleep notices and
+gauge measurements had already been saved. The two test failures and
+wake diagnostics were cleared. No system service failed afterward.
+Future watched tests must not use this automatic reboot timer.
+
+Kernel release 17 contains the tested tick configuration. COPR build
+[11609814](https://copr.fedorainfracloud.org/coprs/build/11609814) is pending.
+Do not increase the builder's minimum version before the RPM is published.
+
 ## Supported functions
 
 The checkpoint checked automatic startup and the four visible functions.

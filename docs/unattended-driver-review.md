@@ -168,3 +168,23 @@ Wi-Fi scans, thirty LAN echo replies, and sixty Bluetooth checks passed.
 Wi-Fi stayed connected at 5200 MHz. Discovery stopped correctly. The CPU
 guard had no restart, and no system service failed. Headset traffic,
 2.4 GHz Wi-Fi, and access point mode remain open.
+
+## Idle tick trial, 29 December 2026
+
+The local RAM kernel selects idle tick suppression and keeps CPU idle
+disabled. Driver startup and a 2667.245-second USB-free cycle pass. Modem
+IRQ 190 caused wake before the user's later Power press. The whole-cycle
+gauge estimate is 216 mA and 0.88 W. This is one coarse sample. Power use
+and the modem wake message remain open. Wi-Fi D0 resume passes.
+
+Both sleep notices and the measurements were saved. An expired automatic
+reboot timer caused two test-only failures at resume. They were cleared,
+and temporary wake diagnostics were removed. No system service then failed.
+Future watched tests must not use this automatic reboot timer.
+
+COPR source eae18b1 adds the tested setting to kernel release 17. Build
+[11609814](https://copr.fedorainfracloud.org/coprs/build/11609814) is pending.
+Signed installation and normal boot remain required for persistence.
+A separate native PSCI CPU idle kernel and modules compile. Its RAM image
+passes boot checks. The checked public layouts and existing exports match
+kernel 16. The trial is not yet booted on the phone.
