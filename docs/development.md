@@ -173,20 +173,21 @@ The boot image uses the kernel from the COPR package.
 
 The current COPR kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
 Kernel and driver RPMs use version `7.3.0`. Boot support uses `1.0-2.fc45`.
-Runtime uses `1.0-28.fc45`. Runtime modules use `1.0-2.fc45`.
+Runtime uses `1.0-33.fc45`. Runtime modules use `1.0-2.fc45`.
 Driver names have no kernel generation suffix.
 After this update, run `make -B build`. Build boot and userdata together
 so their kernel modules match. Existing image targets
 do not rebuild when package versions change.
 
-The image installs `pixel6a-runtime >= 1.0-28`. Its dependencies include
+The image installs `pixel6a-runtime >= 1.0-33`. Its dependencies include
 `pixel6a-boot-support >= 1.0-2` and the signed driver packages.
 The runtime supplies protected battery, CPU, audio, radio, display, and
 GPU startup. It also supplies NFC, camera GPIO, media keys, and display
 wake helpers. Its source-built helper modules require the exact kernel ABI.
-Runtime release 5 also starts the tested read-only RTC interface. It
-requires kernel release 5 and RTC release 2. It keeps `/dev/rtc0` available.
-System clock policy, hardware time setting, and alarms remain separate work.
+Runtime release 31 starts the checked RTC interface with RTC release 3.
+It advances boot time from RTC and synchronizes hardware UTC after NTP.
+Runtime release 32 requires GNSS release 6 for both SSI length checks.
+RTC alarms and satellite reception remain open.
 Runtime release 11 starts the modem on kernel release 8. It prepares stock
 inputs, starts the file service, boots the CP, and starts SIT ModemManager.
 Carrier files and private NV state stay on the phone. Stock partitions stay
@@ -208,6 +209,28 @@ GPU check passes. Otherwise, it selects Pixman. Settings uses the Cairo
 GTK renderer. The user confirmed native screen output and brightness.
 See [driver checks](driver-support.md) for results and open tests.
 
+## Charge policy checks
+
+Runtime release 33 checks battery presence, health, voltage, capacity, and
+temperature on every timer run. Invalid or unreadable values select charge
+inhibit. Charging stops at 80 percent and restarts at 78 percent. At
+79 percent, the selected state is kept. Kernel charger protection and
+factory calibration remain active.
+
+Run these commands from a root terminal on the phone:
+
+```sh
+/usr/libexec/pixel6a/charge-policy status
+systemctl status pixel6a-charge-policy.timer --no-pager
+journalctl -b -u pixel6a-charge-policy --no-pager
+```
+
+The status command reads the current values. It does not change the charge
+control. The timer log shows the readings and selected charge behaviour.
+Signed runtime build 11609055 passed 79 tests. Normal reboot and four
+automatic timer runs passed. Physical charge current, USB removal, and
+temperature threshold tests remain open.
+
 ## Firmware and boot confirmation
 
 The cloud build needs no local firmware files. At first boot,
@@ -223,7 +246,8 @@ The completion stamp skips extraction on later boots. The temporary vendor
 image stays under `/run` and is removed after extraction. The service reads
 super without mounting or changing it. Factory calibration stays on the
 phone. Audio reads `persist` with `ro,noload`. AOC loads once per boot.
-Speakers remain muted after normal startup.
+Speaker output requires factory calibration and protection firmware.
+The runtime restores saved audio settings after these checks.
 
 Runtime release 1-7 handles a kernel without Android bootconfig.
 It uses the supplied Android slot when available. Otherwise, it selects
