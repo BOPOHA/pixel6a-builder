@@ -603,6 +603,38 @@ Kernel release 17 contains the tested tick configuration. COPR build
 [11609814](https://copr.fedorainfracloud.org/coprs/build/11609814) is pending.
 Do not increase the builder's minimum version before the RPM is published.
 
+## PSCI CPU idle trial
+
+On 29 December 2026, a separate RAM kernel enabled `CONFIG_CPU_IDLE=y`
+and `CONFIG_ARM_PSCI_CPUIDLE=y`. Hierarchical idle domains stayed disabled.
+The Device Tree, CPU limits, Wi-Fi D0 setting, and UFS settings were unchanged.
+Both SSH paths, Phosh startup, modem registration, Wi-Fi scans, small LAN
+transfers, Bluetooth discovery, and protection services passed. All eight
+CPUs entered their idle state during the awake check.
+
+The USB-free cycle lasted 1631.575 seconds. The first recorded wake was
+IRQ 133, `KEY_POWER`. The user confirmed the visible desktop after Power.
+Both logind notices passed. Wi-Fi restored D0 without a timeout. The boot
+ID stayed unchanged. No system service failed. The CPU guard had no restart.
+SIT headers appeared before sleep preparation and after resume. No receive
+header was recorded between the sleep handshake and resume.
+
+This trial does not pass the power check. Charge use was 158000
+microampere-hours. The coarse whole-cycle estimate was 349 mA and 1.39 W.
+Each CPU recorded about 35 to 41 million suspend idle entries. The ARM
+timer interrupt changes were about 7.7 to 14.3 million per CPU. These
+counts show many short entries. They do not establish their cause.
+The user clock difference was 424.015 seconds. Do not treat this value as
+the full sleep time or use it to calculate CPU load.
+
+Keep the PSCI trial out of the RPM. Read the PSCI return values and timer
+control state in a separate diagnostic RAM test. The first collector
+looked for `s2idle_usage` and `s2idle_time` directly under `state1`.
+This kernel supplies `state1/s2idle/usage` and `state1/s2idle/time`.
+Use those paths for the next before and after samples. Temporary wake
+tracing and SIT header tracing were removed after collection. The modem
+file service was not restarted. No partition was flashed.
+
 ## Supported functions
 
 The checkpoint checked automatic startup and the four visible functions.

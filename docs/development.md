@@ -488,3 +488,9 @@ no wake alarm, so the user must be available to press Power.
 See [the USB-free test result](driver-support.md#unplugged-wi-fi-power-check)
 for timing, the power estimate, and the remaining CPU idle and modem wake
 checks. Keep the tested Wi-Fi D0 setting and automatic suspend disabled.
+
+For a CPU idle trial, sample `cpu*/cpuidle/state*/s2idle/usage` and
+`cpu*/cpuidle/state*/s2idle/time` before and after sleep. Ordinary `usage`
+and `time` counters do not include these suspend entries. Read timer
+interrupt changes as well. A visible desktop after wake does not qualify
+sleep power. Do not use an automatic reboot timer during a watched test.

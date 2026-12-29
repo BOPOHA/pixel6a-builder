@@ -187,4 +187,15 @@ COPR source eae18b1 adds the tested setting to kernel release 17. Build
 Signed installation and normal boot remain required for persistence.
 A separate native PSCI CPU idle kernel and modules compile. Its RAM image
 passes boot checks. The checked public layouts and existing exports match
-kernel 16. The trial is not yet booted on the phone.
+kernel 16. RAM startup passes, including both SSH paths and all eight idle
+states. The USB-free cycle lasted 1631.575 seconds. Power button IRQ 133
+caused the recorded wake. Wi-Fi D0 and protection services recovered.
+No system service failed, and the CPU guard had no restart.
+
+The PSCI trial does not pass the power check. Its coarse estimate was
+349 mA and 1.39 W. Each CPU recorded about 35 to 41 million suspend idle
+entries. Timer interrupts increased by millions. These results require a
+separate check of PSCI return values and timer state. Keep this trial out
+of the RPM. The tested tick-only package remains separate. Temporary modem
+and wake tracing were removed without restarting the modem file service.
+No partition was flashed. See [the detailed result](driver-support.md#psci-cpu-idle-trial).
