@@ -154,6 +154,15 @@ short cycles are invalid for normal-suspend qualification. The corrected
 helper uses logind and waits for its resume notice. This helper correction
 did not change the installed driver RPMs.
 
+A second USB-free cycle lasted 1401.790 seconds. The user confirmed that
+the screen stayed off until Power. Both logind notices passed. Wi-Fi
+restored D0 without a timeout. The CPU guard had no restart. The boot ID
+stayed unchanged, and no system service failed. Charge use was 100000
+microampere-hours. The coarse whole-cycle estimate was 257 mA and 1.06 W.
+Temporary tracing recorded SIT responses after resume. It recorded no
+SIT receive header during the sleep interval. This does not explain the
+earlier unrequested wake. Temporary modem tracing and recovery were removed.
+
 The ten-minute Wi-Fi and Bluetooth check lasted 605.212 seconds. All ten
 Wi-Fi scans, thirty LAN echo replies, and sixty Bluetooth checks passed.
 Wi-Fi stayed connected at 5200 MHz. Discovery stopped correctly. The CPU
