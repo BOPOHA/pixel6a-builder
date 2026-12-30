@@ -162,6 +162,7 @@ build [11622654](https://copr.fedorainfracloud.org/coprs/build/11622654) pass.
 Host and phone signature checks pass. Both RPMs are installed. Normal
 reboot starts both sensors on kernel 20. Package file verification passes.
 The service is enabled and active. No system service has failed.
+The user confirms that both cameras work on the signed packages.
 
 Signed camera 25 passes three app JPEG captures and decodes and four
 front/main switches. A further main-camera JPEG after the runtime 47
