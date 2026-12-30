@@ -438,3 +438,9 @@ implementation work. The camera clock audit finds no exact 24 or 26 MHz
 parent. A shared PLL also supplies memory and core paths. Keep that rate
 until its dependencies are understood. GNSS transport tests do not prove
 firmware startup or satellite reception.
+
+The final signed update also passes a 302.7-second Wi-Fi and Bluetooth
+check. Five Wi-Fi scans, fifteen LAN echo replies, and thirty Bluetooth
+state checks pass. Discovery stops correctly. The CPU guard has no restart.
+The desktop user has no failed services. Settings, Calls, Chatty, Video
+Player, and Terminal are installed. No cellular traffic is used.
