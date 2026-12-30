@@ -63,7 +63,7 @@ restart. Hardware restoration and GNSS startup pass after capture.
 | --- | --- | --- |
 | Front IMX355 | Native startup, app capture, and idle power pass. The user confirms upright live preview, app reopen, photos, video, and QR scanning. | Exposure, image color, and sleep power. |
 | Rear wide-angle IMX386 | Captures 20 full-size RAW10 color-bar buffers and processed preview frames. All 1920 Bayer sample checks pass. | Automatic sensor power, exposure, image color, and sleep power. |
-| Rear main IMX363 | Native startup passes 20 full-size RAW10 scene buffers, RGB, GStreamer, and Camera app JPEG capture. Front/main app switching passes with checked power handoff. | Physical orientation, autofocus, image quality, and sleep power. The built-in pattern has a frame-height mismatch. |
+| Rear main IMX363 | Native startup passes 20 full-size RAW10 scene buffers, RGB, GStreamer, and Camera app JPEG capture. Front/main app switching passes with checked power handoff. The user confirms upright live preview. | Autofocus, image quality, and sleep power. The built-in pattern has a frame-height mismatch. |
 | GS101 CSI | Continuous capture, buffer boundaries, MMU and S2MPU fault checks pass. Tests restore all supplies, pins, controllers, and 56 saved context values. | Embedded metadata and permanent power control. |
 | Camera processing | Private libcamera provides GS101 software image processing. PipeWire exposes front and main cameras. App JPEG capture, decode, and repeated switching pass. | Wide-angle native startup and image tuning. Software processing has no private calibration. |
 | BCM47765 GNSS | BBD decoding now keeps frame state across SSI reads and processes ACK and version frames. CRC-valid replies identify ASIC `0x4776a00c` and ROM `0x063c3b05`. Repeated startup tests restore all hardware state. | Firmware loading, Linux GNSS interface, GPS service integration, and a satellite fix. No position test has passed. |
@@ -156,9 +156,20 @@ orientation 6 and decodes. The user confirms that the new main preview
 is upright. The compiled graph checks both sensor rotation values.
 
 COPR commit `8da4dc8` contains this change. Runtime 47 requires camera 25.
-Signed builds and installation of these releases are pending. The phone
-keeps signed camera 24 and runtime 46 after the local test. A fresh userdata
-build requires runtime 46 until the new signed packages are available.
+Signed camera build
+[11622631](https://copr.fedorainfracloud.org/coprs/build/11622631) and runtime
+build [11622654](https://copr.fedorainfracloud.org/coprs/build/11622654) pass.
+Host and phone signature checks pass. Both RPMs are installed. Normal
+reboot starts both sensors on kernel 20. Package file verification passes.
+The service is enabled and active. No system service has failed.
+
+Signed camera 25 passes three app JPEG captures and decodes and four
+front/main switches. A further main-camera JPEG after the runtime 47
+reboot has EXIF orientation 6 and decodes. Sensor supplies turn off after
+capture. WirePlumber has no restart. A fresh userdata build requires
+runtime 47. Wide-angle native power, autofocus, image tuning, and camera
+sleep power remain open. The saved app selection can still change during
+startup discovery; switching after discovery passes.
 
 ## Native front-camera startup checkpoint
 
