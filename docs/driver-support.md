@@ -23,7 +23,7 @@ failure in the Wi-Fi work list. No IRQ or wake lock is bypassed.
 
 Fifty further GPU runs pass all 150 shader and pixel checks at 151 MHz.
 The camera audit still finds no exact 24 or 26 MHz clock parent.
-GNSS firmware startup, camera capture, dynamic GPU rates, physical
+GNSS firmware startup, dynamic GPU rates, physical
 thermal response, and battery threshold tests remain open.
 
 Sleep power remains an open issue. A 299.871-second USB-free cycle uses
@@ -61,15 +61,15 @@ restart. Hardware restoration and GNSS startup pass after capture.
 
 | Driver | Completed work | Remaining checks |
 | --- | --- | --- |
-| Front IMX355 | Captures 20 full-size RAW10 color-bar buffers, three 640 by 480 RGB frames, and three GStreamer preview buffers per test. All 1920 Bayer sample checks pass. | Automatic sensor power, exposure, image color, and sleep power. |
+| Front IMX355 | Signed manual capture passes. Local native startup passes RAW, RGB, GStreamer, and repeated photo checks. The user confirms live preview, app reopen, photos, video, and QR scanning. Supplies turn off after each stream. | Signed startup and normal boot checks, exposure, image color, and sleep power. |
 | Rear wide-angle IMX386 | Captures 20 full-size RAW10 color-bar buffers and processed preview frames. All 1920 Bayer sample checks pass. | Automatic sensor power, exposure, image color, and sleep power. |
 | Rear main IMX363 | Captures 20 full-size RAW10 scene buffers and processed preview frames. Size, nonempty data, sequence, and timestamp checks pass. | Built-in pattern has a frame-height mismatch. Qualify automatic power, autofocus, image quality, and sleep power. |
 | GS101 CSI | Continuous capture, buffer boundaries, MMU and S2MPU fault checks pass. Tests restore all supplies, pins, controllers, and 56 saved context values. | Embedded metadata and permanent power control. |
-| Camera processing | Private libcamera adds GS101 support and software image processing. PipeWire and WirePlumber use the private libraries. The normal user receives GStreamer frames and the camera portal detects the temporary device. | Signed kernel 20 and camera 17 pass complete-graph discovery, JPEG capture, and repeated removal without a monitor restart. Automatic sensor power remains open. Software processing has no private calibration. |
+| Camera processing | Private libcamera adds GS101 support and software image processing. PipeWire and WirePlumber use the private libraries. The normal user receives GStreamer frames and the camera portal detects the temporary device. | Signed kernel 20 and camera 17 pass complete-graph discovery, JPEG capture, and repeated removal without a monitor restart. Front native power and normal startup pass with camera 21. Rear native power remains open. Software processing has no private calibration. |
 | BCM47765 GNSS | BBD decoding now keeps frame state across SSI reads and processes ACK and version frames. CRC-valid replies identify ASIC `0x4776a00c` and ROM `0x063c3b05`. Repeated startup tests restore all hardware state. | Firmware loading, Linux GNSS interface, GPS service integration, and a satellite fix. No position test has passed. |
 
 GNOME Camera, the GTK desktop portal, and Fedora GStreamer and PipeWire
-libcamera backends are installed. Camera power remains manual. The
+libcamera backends are installed. Rear camera power remains manual. The
 bounded session stops after at most 30 seconds. No sensor starts at boot.
 The main sensor pattern stays disabled. No fault check is bypassed.
 
@@ -97,6 +97,78 @@ Partial camera and GNSS support can affect sleep power. Keep these
 manual tests separate from the normal sleep baseline. The CSI test
 restores its initial active domain state; that state still needs a
 matched power measurement.
+
+## Native front-camera startup
+
+Camera 21, runtime 43, and private libcamera 0.7.2-5 provide normal
+front-camera startup on signed kernel 20. The runtime RPM requires the
+camera package. It enables `pixel6a-camera-setup.service`. The service
+waits for protected CPU, battery, audio, and camera GPIO setup.
+
+The native IMX355 driver controls reset, clock, AVDD, DVDD, and I/O power.
+The graph stays registered. Supplies turn off between captures. No
+capture timer is used. Checked service stop removes the graph and restores
+saved supply, pin, controller, and CSI state. A failed detach keeps the
+module loaded. Memory boundaries and hardware fault checks stay active.
+
+Four faults were found and corrected:
+
+- I/O power was off during I2C controller setup. Temporary I/O power now
+  covers controller and sensor registration. That reference is released
+  before capture.
+- Libcamera cleared tracked requests while metadata was still pending.
+  Release 4 cancels all tracked requests before it clears frame state.
+- The stopped image processor kept queued work with old buffer references.
+  Release 5 removes pending worker messages after stop and buffer return.
+- Battery setup stops the charge timer during gauge initialization. A
+  direct camera requirement on the timer canceled its pending start job.
+  Runtime now requires battery setup and wants the timer. It still checks
+  that all protection services are active before it loads any module.
+
+The front image needs a 90-degree counterclockwise turn. Camera 21 sets
+front location and rotation metadata in both front stream overlays.
+The sensor exposes read-only V4L2 controls. Libcamera and PipeWire send
+this metadata to camera applications. The compiled device tree and live
+controls report the expected values. A PipeWire stream sends
+`image-orientation=rotate-270`. A new Camera app JPEG contains EXIF
+orientation 8. Both specify the 90-degree counterclockwise correction.
+Physical orientation confirmation is pending for preview and saved photos.
+
+The user confirms live preview, app reopen, photo capture, video capture,
+and QR scanning. Ten local photo sessions and ten further signed photo sessions pass with
+one WirePlumber process and no restart. The signed tests run after normal
+reboot. Supplies are off after every session. The actual
+supply code passes 39 order and failure cases. Seven detach cases, thirteen
+CSI shutdown cases, and eight runtime startup cases pass. The exact camera
+source compiles with `W=1` and passes its package checks. The runtime RPM
+passes its full local build checks. All three signed sensor tests pass
+20 full-size RAW buffers, three RGB frames, and three GStreamer frames
+per sensor. Each test restores saved hardware state. Automatic front
+startup is restored after the manual tests. GNSS startup and version
+checks pass. WirePlumber still has no restart. Protection services stay
+active and no system service has failed.
+
+Signed COPR builds are libcamera
+[11622323](https://copr.fedorainfracloud.org/coprs/build/11622323), camera
+[11622346](https://copr.fedorainfracloud.org/coprs/build/11622346), and runtime
+[11622347](https://copr.fedorainfracloud.org/coprs/build/11622347).
+Host and phone signature checks pass. All three RPMs are installed.
+Temporary library and systemd debug settings are removed. The camera
+service is enabled and active. Normal reboot starts the camera without
+a manual command. All protection services are active. No system service
+has failed. A fresh userdata build requires runtime 43 and receives
+the camera and library through its dependencies.
+
+Stop automatic startup before a bounded manual test:
+
+```sh
+systemctl stop pixel6a-camera-setup.service
+python3 /usr/libexec/pixel6a/camera-stream-test.py imx355 --automatic-front
+systemctl start pixel6a-camera-setup.service
+```
+
+Native rear-camera power, autofocus, image tuning, and camera sleep power
+remain open. This camera test gives no sleep-power result.
 
 ## Current image test
 
