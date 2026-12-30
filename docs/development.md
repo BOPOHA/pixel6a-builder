@@ -127,10 +127,10 @@ select boot support, the audio stack, the decoder, and Phosh GDK. Boot does not 
 userdata as an input.
 
 `KERNEL_PACKAGE` selects the kernel package for both builders. Its default
-is `kernel-pixel6a >= 7.3.0-16`. To use a fixed COPR release, set a full package name:
+is `kernel-pixel6a >= 7.3.0-18`. To use a fixed COPR release, set a full package name:
 
 ```sh
-make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-16.fc45.aarch64
+make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-18.fc45.aarch64
 ```
 
 Use a kernel release supported by the runtime driver packages. A new boot

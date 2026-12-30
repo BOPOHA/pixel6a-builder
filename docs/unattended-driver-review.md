@@ -1,6 +1,6 @@
 # Unattended driver review
 
-Review date: 29 December 2026.
+Review date: 30 December 2026.
 
 RTC time setting and boot time policy are now implemented. GNSS receive
 validation is corrected. The device passed further NFC, video, and GPU
@@ -27,7 +27,7 @@ replace a physical audio, display, tag, or vibration test.
 | Audio and amplifiers | All 69 AOC services are present. Factory calibration and speaker protection remain verified. Earlier user tests passed speakers, browser microphone input, call speech, and call volume. | Test Bluetooth call routing and headset microphone input. No audio was recorded during this review. |
 | Vibration | Existing firmware extraction, motor startup, and feedback settings remain installed. Earlier user tests passed the bounded pulse and incoming-call vibration. | Test full output gain and suspend. The current tested gain limit remains ten percent. |
 | Modem, calls, and SMS | Modem startup and registration pass. Earlier user tests passed LTE data, SMS in both directions, call speech, ringtone, and volume control. | Qualify IMS/VoLTE, other carrier modes, and long-term operation. No cellular traffic, SMS, or call test was run during this review. |
-| Boot, storage, and USB | The installed kernel 16 boot image remains in use. Root storage and both SSH paths pass. Startup services report no failures. Earlier long sleep tests had no UFS or PHY faults. | Rebuild all images and repeat flash validation after the new RPMs are available. |
+| Boot, storage, and USB | Signed kernel 18 is installed in boot_a and the root filesystem. Two normal boots pass. The temporary recovery guard is removed. Root storage, startup services, Wi-Fi, and modem registration pass. Earlier clean RAM sleep tests had no UFS or PHY faults. | Rebuild all images and repeat flash validation after the new RPMs are available. |
 | Trusty, GSA, and hardware helpers | Existing signed packages remain in use. AOC authentication, hardware nodes, firmware extraction, and protected startup pass. | Continue regression checks when the kernel or hardware node sources change. |
 
 ## RTC change
@@ -183,7 +183,8 @@ and temporary wake diagnostics were removed. No system service then failed.
 Future watched tests must not use this automatic reboot timer.
 
 COPR source eae18b1 adds the tested setting to kernel release 17. Build
-[11609814](https://copr.fedorainfracloud.org/coprs/build/11609814) is pending.
+[11609814](https://copr.fedorainfracloud.org/coprs/build/11609814) passed on
+29 December 2026.
 Signed installation and normal boot remain required for persistence.
 A separate native PSCI CPU idle kernel and modules compile. Its RAM image
 passes boot checks. The checked public layouts and existing exports match
@@ -199,3 +200,179 @@ separate check of PSCI return values and timer state. Keep this trial out
 of the RPM. The tested tick-only package remains separate. Temporary modem
 and wake tracing were removed without restarting the modem file service.
 No partition was flashed. See [the detailed result](driver-support.md#psci-cpu-idle-trial).
+
+The diagnostic v2 RAM test lasted 1269.867 seconds with USB disconnected.
+Power button IRQ 133 caused the first recorded wake. The desktop returned
+in one second. The checked services, modem registration, and Wi-Fi D0
+resume passed. No checked hardware or kernel error occurred.
+
+The counters recorded 200101794 failed PSCI sleep attempts. CPU PM passed.
+Firmware returned `0` locally without CPU context loss. Linux mapped this
+path to `-95`. The idle core then repeated the failed entry. The timer
+handler recorded real expirations and no `IRQ_NONE` result. The first failed
+sleep sample had its physical timer disabled. The firmware cause remains
+open. The coarse whole-cycle power estimate was 312 mA and 1.19 W.
+
+A GS101 WFI fallback RAM candidate compiles and passes boot image checks.
+The checked public layouts and existing exports match kernel 16. It waits
+for an interrupt after a failed sleep entry. It records the sleep state as
+rejected. RAM boot and watched validation remain required. The candidate
+is not persistent. Kernel 17 keeps CPU idle disabled. COPR build 11609814
+passed on 29 December 2026.
+
+The WFI RAM candidate then passed a 516.790-second USB-free cycle. The
+screen stayed off until Power. The desktop returned in 1–2 seconds.
+There were 17 failed sleep attempts and 17 WFI waits across all eight CPUs.
+Timer IRQs increased by 1574, or about 3.05 per second over the full cycle.
+The retry loop stopped. The coarse whole-cycle estimate was 223 mA and
+0.86 W. This is not a controlled power comparison.
+
+The checked driver errors were zero. Services, modem registration, Wi-Fi
+scanning, small LAN transfers, and Bluetooth discovery passed after resume.
+The CPU guard had no restart. Wake logging was disabled after collection.
+Deep PSCI sleep remains open. A clean source patch is prepared without
+diagnostic counters. Signed kernel boot and modem wake review remain
+required before persistence. No partition was flashed.
+
+The second WFI cycle lasted 1959.717 seconds. It exceeded the planned
+five-minute interval. Modem IRQ 190 caused wake, and its GPIO read `1`.
+The user reported wake before Power. The retry loop stayed stopped:
+16 failed sleep attempts and 16 WFI waits across all eight CPUs. Timer IRQs
+increased by 747, or about 0.38 per second over the full cycle. No timer
+handler call occurred in the sleep phase. The coarse whole-cycle estimate
+was 231 mA and 0.88 W. Driver errors were zero. Services, modem registration,
+Wi-Fi scans, LAN transfers, and Bluetooth discovery passed after resume.
+The CPU guard had no restart.
+
+The retained log does not identify the modem message. Header tracing was
+disabled during this cycle. A new header-only test is prepared with the
+existing SIT reader and kernel channel logging. Modem wake policy remains
+unchanged. The clean kernel and modules compile. Image checks and the
+35 checked public layouts pass. Existing export records match kernel 16.
+The clean image passed RAM boot and startup checks on all eight CPUs.
+The running image hash matches the prepared kernel. Diagnostic counters
+are absent. No system service failed. Both SSH paths work. Wi-Fi scanning, small LAN transfers, Bluetooth discovery, and modem
+registration pass. The clean-kernel sleep result is recorded below.
+COPR source and boot partitions are unchanged.
+
+## Clean WFI sleep result, 30 December 2026
+
+The clean kernel passed a 2732.097-second USB-free cycle, or 45 minutes
+32 seconds. Power button IRQ 133 caused wake. The user reported desktop
+return in 1–2 seconds. Both logind notices passed. The boot ID stayed
+unchanged. Wi-Fi resumed its retained D0 endpoint.
+
+The timer IRQ count increased by 1515, or about 0.55 per second over the
+full cycle. The failed-entry retry loop did not return. The accepted
+suspend idle counters stayed at zero. Rejected counters include normal
+idle calls before and after sleep, so they do not give a separate WFI
+sleep count. The clean kernel has no diagnostic counters.
+
+Header tracing recorded modem responses before the sleep handshake and
+after resume. It recorded no receive header between the completed
+handshake and wake. No unrequested modem wake occurred in this cycle.
+The message from the earlier modem wake remains unidentified.
+
+Kernel, Wi-Fi, modem PCIe, UFS, and PHY error checks were zero. Services,
+modem registration, Wi-Fi scans, small LAN transfers, and Bluetooth
+discovery passed after resume. The CPU guard had no restart.
+
+Battery level changed from 73% to 69%. The gauge recorded 170000
+microampere-hours. The coarse whole-cycle estimate was 224 mA and
+0.89 W. Temperature changed from 33.3 to 26.5 degrees Celsius. This is
+not a controlled power comparison. Lower sleep power remains open.
+
+The clean fix is ready for RPM packaging. Deep PSCI sleep remains
+unresolved. COPR build 11609814 for the separate tick-only kernel 17
+passed. The WFI fix still requires a signed RPM and normal boot test.
+No partition was flashed.
+Temporary SIT and wake tracing were removed after collection. The modem
+file service PID stayed unchanged. Service checks passed after cleanup.
+
+## Kernel release 18 RPM build, 30 December 2026
+
+COPR source commit `436ef93` adds the clean GS101 sleep fallback to kernel
+release 18. The RPM checks successful and failed callback returns, WFI
+waits, rejected counters, balanced CPU context calls, and GS101 selection.
+All four UFS check groups pass locally. The patch style check has zero
+errors and warnings. The kernel ABI stays `7.3.0-pixel6a.fc45.aarch64`.
+
+COPR build [11611162](https://copr.fedorainfracloud.org/coprs/build/11611162)
+passed. The host and phone checked the RPM signature. The normal
+`make -B boot KERNEL_PACKAGE=kernel-pixel6a-7.3.0-18.fc45.aarch64` command
+built `boot.img`. Header v4, OS version 17.0.0, patch level 2026-12,
+legacy LZ4, AVB, and kernel content checks passed. The image SHA-256 is
+`2ba2e7e370bb8e3f61e66b891d55781538510e86cd1a256e251596918e674db1`.
+
+The installed RPM and `boot_a` now contain kernel release 18. The old
+partition image was saved. Full partition readback matched the new image.
+Two normal boots passed with different boot IDs. The second boot used no
+temporary RAM recovery guard. Slot confirmation, Phosh, protection services,
+modem registration, Wi-Fi scans, small LAN transfers, and Bluetooth
+discovery passed. No system service failed. No new checked kernel, UFS,
+PHY, modem PCIe, or Wi-Fi fault occurred. Known startup notices matched
+the prior RAM boot and were counted separately.
+
+The sleep fallback is persistent. The builder requires kernel release 18
+or later for both boot and userdata. Userdata and vendor boot were kept.
+The signed image still needs a watched sleep test. The earlier 45.5-minute
+sleep result used the clean RAM build of the same source fix. Deep PSCI
+sleep and lower sleep power remain open.
+
+## RTC alarm source review, 30 December 2026
+
+The phone has the native `s2mpg10-rtc` MFD child and alarm IRQ resource 128.
+The native Linux 7.3 `rtc-s5m.c` driver supports this child. The current
+kernel does not enable that driver. The tested RTC release 3 remains
+persistent and supplies the clock policy.
+
+The local review found four gaps in the native RTC source. Its S2MPG10
+alarm pending check uses S2MPS14 register 8 instead of S2MPG10 STATUS2
+register 13. Its update wait returns zero after exhausted retries. Its
+weekday conversion returns 1 through 7 instead of 0 through 6. Its time
+read does not use the stock low-to-high latch sequence and delay.
+The pinned Google source confirms the status register, alarm bit 2,
+weekday format, and latch sequence.
+
+Local corrections compile for ARM64 with `W=1`. The actual update function
+passes eleven completion, timeout, and read-error cases. Calendar conversion
+passes all seven weekdays and alarm compare bits. The source patch has no
+style errors or warnings.
+
+A separate read-only device test uses the native child. It keeps RTC control,
+reset settings, alarm settings, and IRQ handling unchanged. Advancing time
+reads and the saved hardware alarm state pass after the latch correction.
+The saved alarm is enabled and not pending. No new alarm was set. The test
+removes its module and restores RTC release 3 and both clock services.
+Readback passes after restoration. The test code stays in `/tmp`.
+
+Alarm IRQ handling, checked alarm writes, runtime class compatibility, and
+wake tests remain open. Keep automatic wake alarms disabled. Do not load
+the unmodified native driver. Its probe writes RTC control, commits alarm
+state, and registers a cold-reset watchdog handler.
+
+## Kernel 18 unattended driver checks
+
+Ten NFC enable, poll, and disable cycles pass. The original controller power
+state is restored. No tag data is read. The hardware H.264 decoder delivers
+all 300 generated 1920 by 1080 frames in ten seconds with valid timestamps.
+These tests use the persistent signed kernel 18. Earlier physical audio,
+display, vibration, headset, and tag tests still need later regression checks.
+
+## Charge-inhibit observation, 30 December 2026
+
+At 87 percent, the automatic policy selects `inhibit-charge`. Ten gauge
+samples with USB connected read about -14.4 to +11.3 mA. The charger reports
+`Not charging` in all ten samples. Battery health is Good and temperature
+is 30.4–30.5 degrees Celsius. The battery status changes with the small
+current sign. This does not show significant charging. The observation is
+not an external current measurement. The exact 80 percent stop and
+78 percent restart transitions remain untested.
+
+## Kernel 18 Wi-Fi and Bluetooth test, 30 December 2026
+
+A 605.443-second test passes on the persistent signed kernel. Ten Wi-Fi
+scans, thirty LAN echo replies, and sixty Bluetooth state checks pass.
+Wi-Fi stays connected. Bluetooth discovery stops correctly. The test
+uses only the local network. No cellular data, SMS, or call test is run.
+Headset traffic, other Wi-Fi modes, and signed-image sleep tests remain open.
