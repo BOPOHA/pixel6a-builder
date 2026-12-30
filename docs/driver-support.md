@@ -140,11 +140,25 @@ off after each test. WirePlumber has no restart. Package file verification,
 kernel image verification, and protection checks pass. No system service
 has failed. A fresh userdata build requires runtime 46.
 
-Main orientation still needs a physical check. Native wide-angle power,
-autofocus, image tuning, and camera sleep power remain open. The Camera
+Native wide-angle power, autofocus, image tuning, and camera sleep power
+remain open. The Camera
 app did not always select the sensor in its saved setting during tests.
 Its switch button passes repeated selection tests. No proprietary firmware
 or calibration data is included.
+
+## Main-camera orientation
+
+The user confirms main-camera live preview and requests a 90-degree
+clockwise turn. Camera 25 sets rotation to 270 degrees in all three main
+stream overlays. The front setting stays at 270 degrees. The native main
+driver exposes the read-only rotation control. A local JPEG has EXIF
+orientation 6 and decodes. The user confirms that the new main preview
+is upright. The compiled graph checks both sensor rotation values.
+
+COPR commit `8da4dc8` contains this change. Runtime 47 requires camera 25.
+Signed builds and installation of these releases are pending. The phone
+keeps signed camera 24 and runtime 46 after the local test. A fresh userdata
+build requires runtime 46 until the new signed packages are available.
 
 ## Native front-camera startup checkpoint
 
