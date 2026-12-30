@@ -4,6 +4,99 @@ See the [unattended review](unattended-driver-review.md) for the
 30 December 2026 device tests, RTC and GNSS fixes, and remaining work.
 The image checkpoints below keep their original package versions.
 
+## Latest signed-package tests
+
+On 30 December 2026, signed kernel 18, RTC 4, MFC 3, GStreamer 4, and
+runtime 36 pass further tests with USB disconnected. RTC sleep cycles
+of 60.3 and 299.9 seconds wake automatically. H.264, HEVC, VP8, and VP9
+each retain decoder state across a further RTC sleep cycle and then
+deliver 300 frames.
+H.264 High, HEVC Main, and HEVC Main 10 pass 4K frame and pixel checks.
+Video Player starts in Wayland and uses the native decoder. Physical
+playback quality remains untested in this update.
+
+An immediate repeat of sleep fails because the Wi-Fi scan wake lock is
+active. The codec sleep and wake commands complete. The three remaining
+codec tests pass with a twenty-second quiet interval before sleep.
+This test interval does not fix the scan and suspend race. Keep this
+failure in the Wi-Fi work list. No IRQ or wake lock is bypassed.
+
+Fifty further GPU runs pass all 150 shader and pixel checks at 151 MHz.
+The camera audit still finds no exact 24 or 26 MHz clock parent.
+GNSS firmware startup, camera capture, dynamic GPU rates, physical
+thermal response, and battery threshold tests remain open.
+
+Sleep power remains an open issue. A 299.871-second USB-free cycle uses
+22000 microampere-hours from the gauge. The coarse whole-cycle estimate
+is 264 mA and 1.08 W. It includes preparation and resume and is one sample.
+It does not give a controlled comparison or prove deep hardware sleep.
+Keep automatic suspend disabled. Track this issue with the Wi-Fi scan
+and suspend collision and the remaining CPU sleep work.
+
+Partial driver support can affect sleep power and wake. This remains a
+possible cause. It is not a confirmed cause for each driver. Record loaded
+modules, active services, regulator state, and wake sources for each power
+test. Keep camera and GNSS firmware tests separate from the power baseline.
+Check power again after each new driver becomes active.
+
+## Camera and GNSS coverage work
+
+A local kernel 19 diagnostic image is built at
+`build/night/kernel19-test/boot.img`. Kernel, module, Device Tree, boot
+header, AVB, and hash checks pass. It has not been booted or flashed.
+The signed kernel 18 checkpoint stays installed. See
+[the test report](unattended-driver-review.md#local-kernel-19-test-image)
+for the required RAM boot preparation and remaining device tests.
+
+Userdata now installs GNOME Camera from Fedora's `snapshot` package.
+The same app is installed on the phone. Sensor identification and capture
+remain open. See the [publication report](unattended-driver-review.md#signed-package-publication-and-camera-app)
+for the signed package builds and normal boot status.
+
+The new source changes keep automatic startup disabled. They do not yet
+provide full camera or GPS support.
+
+| Driver | New work | Remaining device checks |
+| --- | --- | --- |
+| Front IMX355 | Kernel 19 source accepts 24.576 MHz and defines the missing 1.8 V camera I/O supply. Four lanes give a 368.64 MHz link. The module and Device Tree compile. | The identification trial stops at regulator enable on kernel 18. Boot the new kernel, then check reset and clock pins, sensor ID, and raw capture. |
+| Rear IMX386 | The camera RPM source has the public sensor driver. It requires 24.576 MHz and a 774.144 MHz link. | Bluejay supplies, sensor ID, CSI link, and raw capture. |
+| Rear IMX363 | The camera RPM source has the public sensor driver. It reads the actual clock and does not change a shared PLL. | Its 24 MHz table does not match the current output or the stock 26 MHz requirement. Check the clock table, supplies, sensor ID, and raw capture. |
+| GS101 CSI | The camera RPM source has the native receiver and DMA path. All five camera package modules compile and link. New device probes require `allow_probe=1` and Bluejay. | Board links, power domain, voltage and clock control, DMA mappings, and capture. |
+| BCM47765 GNSS | A manual BBD synchronization test has CRC, framing, write, and timeout tests. Short device writes send 45 bytes. GPIO, supply, controller, and protection state are restored. | No synchronization reply arrives. Kernel 19 source fixes the measured 35-byte transfer fault by honoring polling mode. Test the signed kernel, then firmware startup, GPS service integration, and a satellite fix. |
+
+The camera source imports stay in the COPR RPM. The kernel RPM owns
+IMX355. The builder has no duplicate driver source. The new camera
+modules are blacklisted and have no startup service or board overlay.
+These are build checks. No new camera sensor probe or capture has passed.
+
+The front identification trial found a missing Device Tree definition.
+S2MPG11 LDO15S has no regulator constraints on kernel 18. Linux refuses
+its enable request with EPERM. Kernel 19 source defines the stock 1.8 V
+supply and keeps it off at boot. The fragment applies to the signed
+kernel 18 Device Tree. The complete patched Device Tree also compiles.
+A new kernel boot is required to test this change.
+
+The separate PMIC read test passes. It reads all seven factory voltage
+settings, limits, range bits, and bypass bits. All LDO outputs stay off.
+GPIO output returns to zero and direction returns to 63. No sensor ID
+or frame has passed. The manual front identification trial stays outside
+the RPM until supply, clock pins, and cleanup are checked.
+
+A diagnostic copy of the native SPI driver isolates the long transfer
+fault on the disabled GNSS controller. Interrupt mode leaves 34 bytes
+in the transmit FIFO and receives none. The existing polling path sends
+all 35 bytes. The driver had ignored its polling setting above 32 bytes.
+Kernel 19 source corrects that selection. Sixty-four regression cases
+pass. The old source fails. The exact correction passes a device repeat.
+Normal interrupt mode, DMA, and error IRQ handling stay available.
+No valid GNSS startup reply arrives. All test state is restored.
+
+The GNSS stock files are LHD, stock gpsd, and `SensorHub.patch`.
+Read-only inspection finds Android library and linker dependencies.
+Stock gpsd also needs sensor-service and RIL integration. Firmware
+extraction alone cannot provide GPS support. Keep proprietary files out
+of Git and COPR. Do not start a second SIT reader.
+
 ## Current image test
 
 Checkpoint date: 27 December 2026. The normal `make clean`, `make build`,
@@ -1673,3 +1766,25 @@ No physical heat test or CPU limit change is used.
 See [the unattended report](unattended-driver-review.md#native-rtc-alarms-and-video-codecs-30-december-2026)
 for signed build links and test details. GNSS firmware startup, camera
 clock control, and dynamic GPU rates remain implementation work.
+
+
+## Other missing interfaces
+
+On 30 December 2026, the phone exposes no Linux IIO device. The installed
+iio-sensor-proxy service is inactive. Accelerometer, gyroscope, compass,
+automatic brightness, and proximity support are not qualified. Identify
+the stock sensor transport and Linux interface before adding startup.
+This result does not show whether the physical sensors are powered off.
+
+Fingerprint packages fprintd and libfprint are absent. No fingerprint
+driver or authentication path has passed. Package installation alone
+would not prove hardware support. Check the stock transport and secure
+service requirements first. Keep these gaps in the sleep power review.
+
+
+Read-only stock inspection identifies sensors.usf.so, libsensorsuez.so,
+the sensor multihal service, and the generic context-hub service. The USF
+library names display_info, hall_effect_service, magcc, and uinput device
+interfaces. This is static evidence. No sensor sample or Android service
+was tested. The Goodix startup file names goodix_fp and fth_fd devices.
+Their Linux driver and secure-service integration remain open.

@@ -15,7 +15,7 @@ signed RPM packages. It copies `system-config/` into that root. Its fixed
 work path is `build/userdata/`. It does not create boot or vendor images.
 `make` and `make build` select all three image targets.
 
-`pixel6a-runtime >= 1.0-28` supplies hardware settings and service presets.
+`pixel6a-runtime >= 1.0-36` supplies hardware settings and service presets.
 Its dependencies select boot support, the drivers, the audio stack, the
 H.264 decoder, and Phosh GDK. The builder applies the RPM presets.
 `system-config/` contains image and desktop preferences.
@@ -28,12 +28,13 @@ and UID, creates that account, and generates greetd automatic login from
 See [session settings](../docs/runtime-packages.md#session-and-media-settings)
 to select another account before a build.
 
-Publish boot support `1.0-2`, runtime `1.0-28`, Phosh GDK `3.24.52-5`, and
-GStreamer `1.28.10-3` in COPR before this build. The GStreamer RPM supplies
-the Video Player wrapper. The builder installs the app launchers.
+Publish the required signed driver packages in COPR before this build.
+The GStreamer RPM supplies the Video Player wrapper. The builder installs
+GNOME Camera from the Fedora `snapshot` package. Camera capture still needs
+sensor and CSI device tests. App installation does not prove capture.
 
 `KERNEL_PACKAGE` selects the kernel package for both userdata and boot.
-Its default is `kernel-pixel6a >= 7.3.0-16`. Use a release supported by the runtime
+Its default is `kernel-pixel6a >= 7.3.0-19`. Use a release supported by the runtime
 module packages. The boot kernel and userdata modules must match.
 
 The ext4 image is 3 GiB. Its root mount uses `PARTLABEL=userdata`.

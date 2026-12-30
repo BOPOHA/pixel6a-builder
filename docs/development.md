@@ -127,10 +127,10 @@ select boot support, the audio stack, the decoder, and Phosh GDK. Boot does not 
 userdata as an input.
 
 `KERNEL_PACKAGE` selects the kernel package for both builders. Its default
-is `kernel-pixel6a >= 7.3.0-18`. To use a fixed COPR release, set a full package name:
+is `kernel-pixel6a >= 7.3.0-19`. To use a fixed COPR release, set a full package name:
 
 ```sh
-make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-18.fc45.aarch64
+make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-19.fc45.aarch64
 ```
 
 Use a kernel release supported by the runtime driver packages. A new boot
@@ -208,6 +208,11 @@ The session selects GLES2 and private Mesa after the
 GPU check passes. Otherwise, it selects Pixman. Settings uses the Cairo
 GTK renderer. The user confirmed native screen output and brightness.
 See [driver checks](driver-support.md) for results and open tests.
+
+Userdata includes GNOME Camera from the Fedora `snapshot` package.
+Camera release 4 requires kernel 19 for camera I/O and the oscillator
+entry. Its new sensor and CSI probes stay manual until device tests pass.
+The app can report no camera until these interfaces are ready.
 
 ## Charge policy checks
 
