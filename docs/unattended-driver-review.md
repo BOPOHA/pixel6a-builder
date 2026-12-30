@@ -2,12 +2,13 @@
 
 Review date: 30 December 2026.
 
-RTC time and alarm writes are implemented. Four native video codecs
-and ten-bit capture pass. Signed kernel 19, camera 11, and GNSS 7 pass
-installation. GNSS receive validation and long SPI polling are corrected.
-The device passed further NFC and GPU checks. Front and rear wide-angle
-RAW10 pattern capture and main rear RAW10 frame capture pass after normal
-reboot. Camera app capture and satellite positioning remain incomplete.
+RTC time and alarm writes, four native video codecs, and ten-bit capture
+pass. All three camera sensors now pass continuous RAW capture and
+software preview tests. The normal user receives preview frames, and
+the camera portal detects the temporary capture device. GPS returns
+CRC-valid synchronization and chip-version replies. Controlled Camera app capture also passes on all three sensors. Automatic
+camera power and discovery, image quality, and satellite positioning
+remain open.
 
 ## Work and remaining tests
 
@@ -17,10 +18,10 @@ replace a physical audio, display, tag, or vibration test.
 | Driver or function | Work completed | Remaining work |
 | --- | --- | --- |
 | RTC | Checked time and alarm writes pass. Signed RTC 4 and runtime 36 pass normal reboot. Nine awake alarms produce IRQ 128 and RTC events. USB-free cycles of 60.3 and 299.9 seconds and four decoder sleep cycles wake from RTC. | Test longer wake cycles and backup retention. Startup does not set an alarm time. |
-| GNSS | Signed kernel 19 and GNSS 7 send 45 startup bytes without a SPI transfer timeout. Both SSI length checks and fourteen synchronization cases pass. GPIO, supply, and controller state are restored. | One hundred polls return no startup reply. A separate controller clock-request test gives the same result. Implement firmware startup, useful payload reception, Linux GNSS and GPS service integration, and a satellite fix. Stock programs need Android dependencies. |
+| GNSS | Signed GNSS 8 and runtime 37 pass the bounded startup test. The stream parser handles split frames and ACKs. CRC-valid replies identify the ASIC and ROM. All hardware state is restored. | Firmware loading, Linux GNSS, GPS service integration, and a satellite fix. |
 | NFC | Added `neard-tools` to userdata. Ten enable/poll/disable cycles and twenty polls with the controller kept powered pass. The tests read no tag data. Earlier user tests detected tags and read two ISO-DEP responses. | Repeat physical tag removal and data reading. The earlier timeout with neard active remains unexplained. Check controller ownership if it returns. NDEF and card emulation remain untested. |
 | Video decoder | Signed MFC 3 and GStreamer 4 pass normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. Each retains decoder state across RTC-woken sleep and then delivers 300 frames. H.264 High, HEVC Main, and HEVC Main 10 pass 4K checks. Video Player starts in Wayland and uses the native decoder. | Confirm physical playback quality. Test further profiles and damaged streams. |
-| Camera | Signed camera 11 passes front and wide-angle RAW10 color-bar capture and main rear RAW10 frame capture before and after normal reboot. The main sensor pattern is disabled. DMA and hardware restoration pass. GNOME Camera and its backends are installed. | Main pattern output, permanent power control, app capture, ISP, autofocus, and image quality remain open. |
+| Camera | All three sensors pass 20 full-size RAW buffers, three RGB frames, and three GStreamer previews per test. The normal user receives frames, and the desktop portal detects the device. Memory and hardware restoration checks pass. | Main pattern output, automatic power control, automatic Camera app power and discovery, autofocus, image quality, and sleep power. |
 | GPU | Fifty further signed Mesa runs pass all 150 shader and pixel checks. The fixed 151 MHz operating point remains active. The desktop stays available. | Implement checked dynamic rates, voltage and thermal control, and GPU power transitions. |
 | CPU and thermal control | The CPU guard remains active. The earlier packaged sleep fix passed three long cycles without a watchdog restart. | Qualify further operating points and thermal response. Keep the current limits until these tests pass. |
 | Wi-Fi | Ten-minute Bluetooth discovery with ten Wi-Fi scans and thirty LAN echo replies passes at 5 GHz. Association and small LAN gateway checks pass. Short signed-kernel RTC sleep cycles pass with D0 retention. An immediate repeat fails because the scan wake lock remains active. | Correct the scan and suspend race. Reduce whole-device sleep power. Identify the later modem wake message. Test other Wi-Fi modes and headset traffic. |
@@ -915,3 +916,135 @@ restored. Both manual modules are removed. No system service fails. The
 comparison stays outside the RPM because it does not fix startup. GPS
 firmware startup, useful payloads, Linux GNSS integration, and satellite
 positioning remain open. No cellular traffic or location test was run.
+
+## Continuous camera capture and image processing
+
+All three sensors pass 20 full-size RAW buffers per session. Front and
+wide-angle tests check 1920 Bayer samples per sensor. Main rear tests
+check frame size and nonempty data. Tests check increasing sequence and
+timestamp, payload size, buffer guards, and MMU and S2MPU fault status.
+All supplies, pins, controllers, and 56 saved CSI values are restored.
+
+Fedora libcamera lacks a `gs101-csis` simple pipeline match. The private
+patch adds this driver and software image processing. A smaller front
+sensor mode causes a CSI frame error. The patch selects the tested full
+sensor modes and scales preview frames in software. All three sensors
+pass three 640 by 480 RGB frames and three GStreamer preview buffers.
+No fault check is disabled.
+
+The private library package supplies PipeWire and WirePlumber service
+settings. Both processes need the patched library because WirePlumber
+loads the camera monitor. A normal-user test receives preview frames.
+The desktop camera portal returns `IsCameraPresent=true` during the
+bounded session. This proves discovery and user access. It does not
+prove a photo from GNOME Camera.
+
+Camera release 15 corrects the Fedora GStreamer dependency to
+`gstreamer1`. The manual power session has a 30-second limit. No sensor
+starts automatically. Automatic power control, normal Camera app capture,
+focus, image color, exposure, and sleep power remain open.
+
+## GNSS stream decoder and version reply
+
+The old decoder lost frame and escape state after each SSI read. It also
+returned at the first packet, so an ACK could hide a following reply.
+The new decoder keeps state across reads and checks every complete frame.
+It checks length, CRC, escaping, and sequence fields. Overlong and invalid
+frames are rejected. The source passes 49 synchronization cases and nine
+SSI cases.
+
+The receiver replies can arrive in 26-byte and 7-byte parts. The corrected
+parser returns valid synchronization and version replies. Five diagnostic
+power cycles and three clean source cycles pass. The signed GNSS 8 and
+runtime 37 startup test also passes. Public version fields are:
+
+| Field | Value |
+| --- | --- |
+| ASIC | `0x4776a00c` |
+| ROM | `0x063c3b05` |
+| Patch | `0` |
+
+All GPIO, supply, pin, and controller settings are restored. The three
+GNSS supplies are disabled after cleanup. Read-only diagnostic register
+requests were used locally to confirm transport; they are not in the
+published driver. No firmware is uploaded. Linux GNSS, GPS service
+integration, and a satellite fix remain open. No cellular test is run.
+
+## Signed camera and GNSS checkpoint
+
+Host and phone signature checks pass for these RPMs. The installed camera
+15 scripts pass all three continuous sensor tests. A further normal-user
+GStreamer and portal test passes. The signed GNSS 8 and runtime 37 startup
+and version test passes twice. RPM file verification passes.
+
+| Package | Version and release | Signed COPR build |
+| --- | --- | --- |
+| `pixel6a-camera` | `7.3.0-15` | [11621481](https://copr.fedorainfracloud.org/coprs/build/11621481) |
+| `pixel6a-libcamera` | `0.7.2-2` | [11621458](https://copr.fedorainfracloud.org/coprs/build/11621458) |
+| `pixel6a-gnss` | `7.3.0-8` | [11621451](https://copr.fedorainfracloud.org/coprs/build/11621451) |
+| `pixel6a-runtime` | `1.0-38` | [11621495](https://copr.fedorainfracloud.org/coprs/build/11621495) |
+
+The builder requires camera 15 and runtime 38 for future userdata images.
+The driver sources and hardware configuration stay in COPR. Kernel 19
+and the existing boot, userdata, and vendor boot partitions are kept.
+No cellular traffic, SMS, call, or position test is run. No device key,
+proprietary blob, calibration file, or camera frame is added to Git.
+
+Normal reboot passes with these four signed updates and kernel 19.
+The desktop, modem, GNSS startup, slot confirmation, SSH, and each
+protection service are active. No system service fails. All three camera
+capture tests, the normal-user portal test, and the GNSS startup and
+version test pass again after reboot. Temporary camera and GNSS modules
+are removed after the tests. No sensor is left powered by a test.
+
+## Camera app save directory and remaining PipeWire gap
+
+GNOME Camera reaches its capture action. The fresh account has no XDG
+Pictures directory because `xdg-user-dirs` is absent. Runtime 38 adds
+this dependency and runs `xdg-user-dirs-update` at desktop startup.
+The standard tool creates the user directories and preserves existing
+choices. Signed runtime 38 passes installation, file verification, and
+GNSS startup and version tests.
+
+After the directory is created, Camera reports that its viewfinder is
+not READY. WirePlumber exposes the RAW V4L2 camera node. Direct libcamera
+and GStreamer capture pass; normal Camera app capture remains open.
+Portal presence alone does not prove processed PipeWire video. No test
+photo is retained or published. All sensor state is restored.
+
+## Camera app capture result
+
+The three bounded Camera app tests pass with signed camera 15,
+libcamera 0.7.2-2, and runtime 38. WirePlumber is restarted after the
+complete sensor graph is present. Camera uses the existing desktop Mesa
+and Cairo settings. Each test captures one JPEG and decodes it through
+GStreamer. The front and wide-angle sensors use color bars. The main
+rear sensor uses scene data. All test images are removed.
+
+| Sensor | JPEG size | Result |
+| --- | --- | --- |
+| Front IMX355 | 108825 bytes | Capture and decode pass. |
+| Rear wide-angle IMX386 | 96979 bytes | Capture and decode pass. |
+| Rear main IMX363 | 1332047 bytes | Capture and decode pass. |
+
+Each session then passes 20 RAW buffers. Camera exits before WirePlumber
+is stopped for module removal. WirePlumber is restarted after hardware
+cleanup. Supplies, pins, controllers, and all 56 saved CSI values are
+restored. MMU and S2MPU fault checks pass.
+
+The earlier longer app test reached the 30-second power limit and left
+a monitor reference on the CSI module. Stopping WirePlumber released the
+reference. Checked cleanup then restored all saved state. The shortened
+three-sensor tests pass within the limit. This recovery is not an
+automatic startup policy.
+
+Automatic sensor power and graph discovery remain open. Restarting the
+monitor after graph creation changes the result. Inspect graph publication
+and hotplug handling before adding permanent camera startup. Image color,
+exposure, autofocus, and camera sleep power still need validation.
+
+Final normal boot with runtime 38 passes. The desktop, protected audio,
+CPU guard, charging timer, GPS startup, slot confirmation, modem, and
+SSH are active. The standard Pictures path is available. GNSS startup
+and version reads pass after this reboot. Camera test modules are absent.
+The COPR source and result documentation are committed and pushed.

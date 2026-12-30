@@ -41,49 +41,49 @@ Check power again after each new driver becomes active.
 
 ## Camera and GNSS coverage work
 
-Signed kernel 19, camera 11, and GNSS 7 are installed. Host and phone RPM
-signature checks pass. Camera 11 passes installation, file verification,
-and normal reboot. All three packaged capture tests pass before and after
-reboot. The normal boot image uses the signed COPR
-kernel. Its full boot_a readback matches. Userdata and vendor boot were kept.
-
-Userdata installs GNOME Camera from Fedora's `snapshot` package. It also
-installs the GTK desktop portal and the GStreamer and PipeWire libcamera
-backends. All these packages are installed on the phone. Camera starts in
-Wayland. Its portal reports no normal capture device. The manual pattern
-tests do not provide app capture. See the [publication report](unattended-driver-review.md#signed-package-publication-and-camera-app).
+Signed kernel 19 remains installed in `boot_a` and the root filesystem.
+Its full partition readback matches the built boot image. Userdata and
+vendor boot are kept. Camera 15, private libcamera 0.7.2-2, GNSS 8, and
+runtime 38 contain the latest coverage changes. Signature checks, RPM
+file verification, and normal reboot pass. All three camera tests, the
+normal-user portal test, and the GNSS version test pass after reboot.
 
 | Driver | Completed work | Remaining checks |
 | --- | --- | --- |
-| Front IMX355 | Signed camera 11 captures a 3280 by 2464 RAW10 color-bar frame. All 96 Bayer sample checks pass before and after normal reboot. DMA completion, buffer boundary, and memory fault checks pass. Supply, pin, controller, and CSI state are restored. | Permanent sensor power control, scene capture, libcamera, ISP, and image quality. |
-| Rear wide-angle IMX386 | Signed camera 11 captures a 4032 by 3016 RAW10 color-bar frame. All 96 Bayer sample checks pass before and after normal reboot. Link 1, the 774.144 MHz link clock, DMA, and state restoration pass. | Permanent sensor power control, scene capture, libcamera, ISP, and image quality. |
-| Rear main IMX363 | Signed camera 11 captures a nonempty 4032 by 3024 RAW10 frame on link 0 before and after normal reboot. DMA, buffer boundary, and memory checks pass. Hardware state is restored. Its 24.576 MHz clock is limited to this four-lane mode. | The built-in test pattern causes a frame-height mismatch. Qualify pattern output, permanent power control, app capture, autofocus, and image quality. |
-| GS101 CSI | Signed camera 11 has six modules and checked board links. Packaged identity and runtime power tests pass. All 56 saved context values and the initial power state are restored. All three manual DMA capture tests pass. | Qualify embedded metadata, permanent power control, and continuous capture. |
-| BCM47765 GNSS | Signed kernel 19 fixes polling selection above 32 bytes. Signed GNSS 7 sends all 45 startup bytes without a SPI transfer timeout. GPIO, supply, controller, and protection state is restored. | One hundred polls receive no startup reply. A clock-request comparison gives the same result. Firmware startup, useful payloads, Linux GNSS, GPS service integration, and a satellite fix remain open. |
+| Front IMX355 | Captures 20 full-size RAW10 color-bar buffers, three 640 by 480 RGB frames, and three GStreamer preview buffers per test. All 1920 Bayer sample checks pass. | Automatic sensor power and app discovery, exposure, image color, and sleep power. |
+| Rear wide-angle IMX386 | Captures 20 full-size RAW10 color-bar buffers and processed preview frames. All 1920 Bayer sample checks pass. | Automatic sensor power and app discovery, exposure, image color, and sleep power. |
+| Rear main IMX363 | Captures 20 full-size RAW10 scene buffers and processed preview frames. Size, nonempty data, sequence, and timestamp checks pass. | Built-in pattern has a frame-height mismatch. Qualify automatic power and app discovery, autofocus, image quality, and sleep power. |
+| GS101 CSI | Continuous capture, buffer boundaries, MMU and S2MPU fault checks pass. Tests restore all supplies, pins, controllers, and 56 saved context values. | Embedded metadata and permanent power control. |
+| Camera processing | Private libcamera adds GS101 support and software image processing. PipeWire and WirePlumber use the private libraries. The normal user receives GStreamer frames and the camera portal detects the temporary device. | Automatic graph discovery. Controlled Camera app JPEG capture passes after monitor restart. Software processing has no private calibration. |
+| BCM47765 GNSS | BBD decoding now keeps frame state across SSI reads and processes ACK and version frames. CRC-valid replies identify ASIC `0x4776a00c` and ROM `0x063c3b05`. Repeated startup tests restore all hardware state. | Firmware loading, Linux GNSS interface, GPS service integration, and a satellite fix. No position test has passed. |
 
-Run the packaged capture tests on the phone after protected startup:
+GNOME Camera, the GTK desktop portal, and Fedora GStreamer and PipeWire
+libcamera backends are installed. Camera power remains manual. The
+bounded session stops after at most 30 seconds. No sensor starts at boot.
+The main sensor pattern stays disabled. No fault check is bypassed.
+
+All three sensors also pass Camera app JPEG capture and decode in bounded
+sessions. The test restarts WirePlumber after graph creation and stops
+it before module removal. Automatic power and discovery remain open.
+
+Run the packaged tests after protected startup:
 
 ```sh
-python3 /usr/libexec/pixel6a/csis-test.py --capture imx355
-python3 /usr/libexec/pixel6a/csis-test.py --capture imx386
-python3 /usr/libexec/pixel6a/csis-test.py --capture imx363
+python3 /usr/libexec/pixel6a/camera-stream-test.py imx355
+python3 /usr/libexec/pixel6a/camera-stream-test.py imx386
+python3 /usr/libexec/pixel6a/camera-stream-test.py imx363
+/usr/libexec/pixel6a/gnss-check.sh --startup
 ```
 
-The front and wide-angle tests use built-in sensor color bars. The main
-rear test captures a scene with its pattern disabled. Image quality is
-not checked.
-No new sensor starts automatically. The CSI domain is active at normal
-idle before the manual test. Its effect on sleep power needs a matched
-measurement. Tests restore this initial state.
+The GNSS parser passes 49 synchronization tests and nine SSI tests.
+The receiver version test uploads no firmware and uses no cellular data.
+Runtime keeps the short SSI check at normal boot. The three GNSS supplies
+are disabled after the test. No second SIT reader is started.
 
-The GNSS SPI fix passes 64 regression cases. Its 35-byte transfer now
-completes. A local comparison sends the 32-byte autobaud sequence in one
-transfer. The MCU handshake passes, but one hundred polls still receive
-no startup reply. All hardware state is restored. This comparison stays
-outside the RPM. Stock LHD, gpsd, and `SensorHub.patch` still need Android
-libraries and service integration. Extraction alone does not provide GPS.
-Do not start a second SIT reader. A broad pin-control debug scan caused
-an earlier kernel 18 abort. Use only the required powered controller.
+Partial camera and GNSS support can affect sleep power. Keep these
+manual tests separate from the normal sleep baseline. The CSI test
+restores its initial active domain state; that state still needs a
+matched power measurement.
 
 ## Current image test
 

@@ -179,7 +179,7 @@ After this update, run `make -B build`. Build boot and userdata together
 so their kernel modules match. Existing image targets
 do not rebuild when package versions change.
 
-The image installs `pixel6a-runtime >= 1.0-36`. Its dependencies include
+The image installs `pixel6a-runtime >= 1.0-38`. Its dependencies include
 `pixel6a-boot-support >= 1.0-2` and the signed driver packages.
 The runtime supplies protected battery, CPU, audio, radio, display, and
 GPU startup. It also supplies NFC, camera GPIO, media keys, and display
@@ -214,18 +214,45 @@ It includes `libcamera-gstreamer` and `pipewire-plugin-libcamera` for
 camera access through GStreamer and PipeWire.
 `xdg-desktop-portal-gtk` supplies the GTK backend and requires the main
 desktop portal. Camera uses its camera access interface.
-Camera release 11 requires kernel 19 for camera I/O and the oscillator
-entry. It owns the sensor and CSI test sources and hardware settings.
-Userdata selects this signed RPM. No camera sensor starts automatically.
+Camera release 15 requires kernel 19 and the private `pixel6a-libcamera`
+package. COPR owns the sensor drivers, CSI settings, test scripts, library
+patch, and PipeWire and WirePlumber service settings. The private library
+supports `gs101-csis` and software image processing. It uses the tested
+full sensor modes and scales preview frames in software.
 
-The packaged front IMX355 and rear wide-angle IMX386 RAW10 color-bar
-capture tests pass before and after normal reboot. Each passes 96 Bayer
-sample checks, DMA completion, and saved-state restoration. Signed camera
-11 also captures a nonempty main IMX363 full-resolution frame before and
-after normal reboot. Its pattern is disabled because it causes a receiver
-height mismatch. The manual capture interface does not
-provide Camera app capture. Permanent sensor power control, libcamera,
-ISP, autofocus, and image quality remain open.
+All three sensors pass continuous full-size RAW capture and 640 by 480
+RGB preview tests. Front IMX355 and rear wide-angle IMX386 use sensor
+color bars. Main rear IMX363 uses scene data with its pattern disabled.
+Its pattern causes a receiver height mismatch. Memory fault and buffer
+checks remain active. Tests restore supplies, pins, controllers, and all
+56 saved CSI context values.
+
+The normal user can receive GStreamer preview frames. The camera portal
+detects the temporary capture device. Automatic sensor power control,
+automatic Camera app discovery, autofocus, image color, exposure, and
+camera sleep power remain open. Controlled Camera app JPEG capture and
+decode pass on all three sensors after monitor restart. No sensor starts automatically.
+
+Run the bounded camera tests after protected startup:
+
+```sh
+python3 /usr/libexec/pixel6a/camera-stream-test.py imx355
+python3 /usr/libexec/pixel6a/camera-stream-test.py imx386
+python3 /usr/libexec/pixel6a/camera-stream-test.py imx363
+```
+
+Runtime 38 creates standard user directories at desktop startup with
+`xdg-user-dirs-update`. This supplies the XDG Pictures path for Camera.
+It preserves existing user choices. Runtime 38 requires GNSS 8. The BBD decoder keeps frame state across SSI
+reads. It checks CRC and processes an ACK before the version reply.
+The bounded startup test returns the BCM47765 ASIC and ROM versions.
+No firmware is uploaded. The normal boot check remains a short SSI test.
+Full Linux GNSS support, GPS service integration, and a satellite fix
+remain open. Run the separate startup test with:
+
+```sh
+/usr/libexec/pixel6a/gnss-check.sh --startup
+```
 
 ## Charge policy checks
 
