@@ -52,7 +52,12 @@ sessions, two JPEG captures and decodes, and 40 RAW buffers. One
 WirePlumber process serves all six sessions with no restart. No camera
 node or temporary camera module remains. Hardware restoration, GNSS
 startup, and protection checks pass. No kernel fault or failed system
-service is found. Boot_a installation and normal reboot are next.
+service is found. Kernel 20 is now installed in boot_a. Its full
+partition readback matches the image. Normal reboot passes. The
+packaged tests and one Camera app session per sensor pass again.
+Each normal-boot sensor test checks 40 RAW buffers, three RGB frames,
+three GStreamer preview buffers, and one JPEG. WirePlumber has no
+restart. Hardware restoration and GNSS startup pass after capture.
 
 | Driver | Completed work | Remaining checks |
 | --- | --- | --- |

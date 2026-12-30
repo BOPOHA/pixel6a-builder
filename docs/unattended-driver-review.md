@@ -1172,3 +1172,30 @@ command error and does not require another capture run.
 Kernel 20 boot_a installation and normal boot verification are next.
 The builder now selects kernel 20 and camera 17 for future images.
 Automatic camera power, focus, image tuning, and sleep power stay open.
+
+## Persistent kernel 20 normal boot checkpoint
+
+The tested image is flashed to boot_a. Slot a is active. Userdata and
+vendor boot are kept. The full 64 MiB boot_a readback matches the image.
+Normal boot ID is `43d9f393-f5d4-4abc-9b76-6d3ddfacf175`.
+The running kernel matches the signed installed kernel 20 image.
+
+Phosh, Wi-Fi routing, modem, audio, GNSS startup, slot confirmation,
+and protection services pass. All three packaged camera tests pass
+again. Each sensor captures 20 RAW buffers, three libcamera RGB frames,
+and three GStreamer preview buffers. Each sensor then passes a Camera
+app JPEG capture and decode plus 20 further RAW buffers.
+
+WirePlumber keeps PID 2138 with zero restarts. No camera node or
+temporary module remains. Supply, pin, controller, CSI state, memory
+guard, MMU, and S2MPU checks pass. No kernel fault or failed system
+service is found. GNSS version and state restoration pass again.
+Installed camera and private libcamera files pass RPM verification.
+All test photos are deleted.
+
+This completes the sensor lifetime and camera monitor cleanup update.
+Kernel 20 and camera 17 are persistent on the phone. Future fresh image
+builds select these releases. The old host userdata image is kept.
+Automatic sensor power, autofocus, image tuning, and sleep power remain
+open. Front and wide-angle tests use sensor color bars. Main capture
+uses scene data. No physical image-quality result is claimed.
