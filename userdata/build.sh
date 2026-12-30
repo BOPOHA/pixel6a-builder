@@ -13,7 +13,7 @@ prepare_root "$@"
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
     "${KERNEL_PACKAGE:-kernel-pixel6a >= 7.3.0-19}" \
     'pixel6a-runtime >= 1.0-36' \
-    'pixel6a-camera >= 7.3.0-6' \
+    'pixel6a-camera >= 7.3.0-11' \
     selinux-policy-targeted \
     wpa_supplicant \
     @phosh-desktop \

@@ -41,64 +41,49 @@ Check power again after each new driver becomes active.
 
 ## Camera and GNSS coverage work
 
-Signed kernel 19, camera 6, and GNSS 7 are installed. Normal kernel
-boots pass. Three normal boots are checked. All three packaged ID tests
-pass again after the third boot. The normal boot image uses the signed COPR kernel. Its full
-boot_a readback matches. Userdata and vendor boot were kept. The earlier
-local diagnostic image was not booted or flashed.
+Signed kernel 19, camera 11, and GNSS 7 are installed. Host and phone RPM
+signature checks pass. Camera 11 passes installation, file verification,
+and normal reboot. All three packaged capture tests pass before and after
+reboot. The normal boot image uses the signed COPR
+kernel. Its full boot_a readback matches. Userdata and vendor boot were kept.
 
 Userdata installs GNOME Camera from Fedora's `snapshot` package. It also
 installs the GTK desktop portal and the GStreamer and PipeWire libcamera
 backends. All these packages are installed on the phone. Camera starts in
-Wayland. Its portal reports no capture device. App startup does not prove
-capture. See the [publication report](unattended-driver-review.md#signed-package-publication-and-camera-app).
+Wayland. Its portal reports no normal capture device. The manual pattern
+tests do not provide app capture. See the [publication report](unattended-driver-review.md#signed-package-publication-and-camera-app).
 
 | Driver | Completed work | Remaining checks |
 | --- | --- | --- |
-| Front IMX355 | Local and signed RPM ID checks return `0x0355`. A repeat passes after normal reboot. Both supplies report voltage ready. The 24.576 MHz clock, reset, and I2C access pass. Saved state is restored. | Sensor stream, CSI link, raw frame capture, and app integration. |
-| Rear IMX386 | Local and signed RPM sensor ID checks return `0x0386`. Supply voltage status, reset, 24.576 MHz clock, I2C, and state restoration pass. The sensor driver requires a 774.144 MHz link. | Sensor stream, CSI link, and raw capture. |
-| Rear IMX363 | Local and signed RPM sensor ID checks return `0x0363`. All five SLG51000 outputs report voltage ready. Reset, I2C, and state restoration pass. Shared PLL rates stay unchanged. | Its 24 MHz capture table does not match the current 24.576 MHz output or the stock 26 MHz requirement. Correct the clock table, then test CSI and capture. |
-| GS101 CSI | The camera RPM has the native receiver and DMA path. All five package modules compile and link. New probes require `allow_probe=1` and Bluejay. | Board links, power domain, voltage and clock control, DMA mappings, and capture. |
-| BCM47765 GNSS | Signed kernel 19 fixes polling selection above 32 bytes. Signed GNSS 7 sends all 45 startup bytes without a SPI transfer timeout. GPIO, supply, controller, and protection state is restored. | One hundred polls receive no startup reply. Implement firmware startup, useful payloads, Linux GNSS, GPS service integration, and a satellite fix. |
+| Front IMX355 | Signed camera 11 captures a 3280 by 2464 RAW10 color-bar frame. All 96 Bayer sample checks pass before and after normal reboot. DMA completion, buffer boundary, and memory fault checks pass. Supply, pin, controller, and CSI state are restored. | Permanent sensor power control, scene capture, libcamera, ISP, and image quality. |
+| Rear wide-angle IMX386 | Signed camera 11 captures a 4032 by 3016 RAW10 color-bar frame. All 96 Bayer sample checks pass before and after normal reboot. Link 1, the 774.144 MHz link clock, DMA, and state restoration pass. | Permanent sensor power control, scene capture, libcamera, ISP, and image quality. |
+| Rear main IMX363 | Signed camera 11 captures a nonempty 4032 by 3024 RAW10 frame on link 0 before and after normal reboot. DMA, buffer boundary, and memory checks pass. Hardware state is restored. Its 24.576 MHz clock is limited to this four-lane mode. | The built-in test pattern causes a frame-height mismatch. Qualify pattern output, permanent power control, app capture, autofocus, and image quality. |
+| GS101 CSI | Signed camera 11 has six modules and checked board links. Packaged identity and runtime power tests pass. All 56 saved context values and the initial power state are restored. All three manual DMA capture tests pass. | Qualify embedded metadata, permanent power control, and continuous capture. |
+| BCM47765 GNSS | Signed kernel 19 fixes polling selection above 32 bytes. Signed GNSS 7 sends all 45 startup bytes without a SPI transfer timeout. GPIO, supply, controller, and protection state is restored. | One hundred polls receive no startup reply. A clock-request comparison gives the same result. Firmware startup, useful payloads, Linux GNSS, GPS service integration, and a satellite fix remain open. |
 
-The front camera first stopped at LDO15S enable on kernel 18. Kernel 19
-adds the stock 1.8 V camera I/O supply and keeps it off at boot. The next
-trial timed out on I2C even with valid supply status and arriving controller
-interrupts. Pull-ups alone did not fix it. The temporary controller needs
-native `USI_MODE_I2C` and `samsung,clkreq-on`. ID and cleanup checks then pass.
-
-Camera release 6 puts all three manual ID checks in one RPM helper.
-It records the initial clock and I2C pin values. The module rejects missing or invalid
-saved values and restores state before it returns. The builder selects
-this release. Signed [COPR build 11620983](https://copr.fedorainfracloud.org/coprs/build/11620983)
-and all three packaged device tests pass. No sensor starts automatically. Capture is still open.
-Run the helper on the phone:
+Run the packaged capture tests on the phone after protected startup:
 
 ```sh
-python3 /usr/libexec/pixel6a/camera-test.py --sensor imx355
-python3 /usr/libexec/pixel6a/camera-test.py --sensor imx386
-python3 /usr/libexec/pixel6a/camera-test.py --sensor imx363
+python3 /usr/libexec/pixel6a/csis-test.py --capture imx355
+python3 /usr/libexec/pixel6a/csis-test.py --capture imx386
+python3 /usr/libexec/pixel6a/csis-test.py --capture imx363
 ```
 
-The source and hardware settings stay in COPR. The builder has no duplicate
-camera source. New camera modules are blacklisted. Manual camera and GNSS
-tests remain separate from the sleep power baseline.
+The front and wide-angle tests use built-in sensor color bars. The main
+rear test captures a scene with its pattern disabled. Image quality is
+not checked.
+No new sensor starts automatically. The CSI domain is active at normal
+idle before the manual test. Its effect on sleep power needs a matched
+measurement. Tests restore this initial state.
 
-The SPI correction passes 64 regression cases. The old source fails.
-The existing polling path completes the 35-byte diagnostic comparison.
-Normal interrupt mode, DMA, and error IRQ handling remain available.
-GNSS startup still receives no valid reply after the signed update. A
-separate native controller clock-request test gives the same result and
-restores state. This temporary change stays outside the RPM.
-
-Stock GNSS files are LHD, stock gpsd, and `SensorHub.patch`. Static inspection
-finds Android library and linker dependencies. Stock gpsd also needs sensor
-services and RIL integration. Extraction alone cannot provide GPS support.
-Keep proprietary files out of Git and COPR. Do not start a second SIT reader.
-
-A broad pin control debug scan caused a kernel 18 external abort. Do not
-repeat that scan. Use only the required controller after a power check.
-The current normal kernel 19 boots have no new internal kernel error.
+The GNSS SPI fix passes 64 regression cases. Its 35-byte transfer now
+completes. A local comparison sends the 32-byte autobaud sequence in one
+transfer. The MCU handshake passes, but one hundred polls still receive
+no startup reply. All hardware state is restored. This comparison stays
+outside the RPM. Stock LHD, gpsd, and `SensorHub.patch` still need Android
+libraries and service integration. Extraction alone does not provide GPS.
+Do not start a second SIT reader. A broad pin-control debug scan caused
+an earlier kernel 18 abort. Use only the required powered controller.
 
 ## Current image test
 

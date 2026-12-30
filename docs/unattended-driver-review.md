@@ -3,9 +3,11 @@
 Review date: 30 December 2026.
 
 RTC time and alarm writes are implemented. Four native video codecs
-and ten-bit capture pass. Signed kernel 19, camera 6, and GNSS 7 pass installation. GNSS receive
-validation and long SPI polling are corrected. The device passed further NFC and GPU checks.
-Camera capture and satellite positioning remain incomplete.
+and ten-bit capture pass. Signed kernel 19, camera 11, and GNSS 7 pass
+installation. GNSS receive validation and long SPI polling are corrected.
+The device passed further NFC and GPU checks. Front and rear wide-angle
+RAW10 pattern capture and main rear RAW10 frame capture pass after normal
+reboot. Camera app capture and satellite positioning remain incomplete.
 
 ## Work and remaining tests
 
@@ -18,7 +20,7 @@ replace a physical audio, display, tag, or vibration test.
 | GNSS | Signed kernel 19 and GNSS 7 send 45 startup bytes without a SPI transfer timeout. Both SSI length checks and fourteen synchronization cases pass. GPIO, supply, and controller state are restored. | One hundred polls return no startup reply. A separate controller clock-request test gives the same result. Implement firmware startup, useful payload reception, Linux GNSS and GPS service integration, and a satellite fix. Stock programs need Android dependencies. |
 | NFC | Added `neard-tools` to userdata. Ten enable/poll/disable cycles and twenty polls with the controller kept powered pass. The tests read no tag data. Earlier user tests detected tags and read two ISO-DEP responses. | Repeat physical tag removal and data reading. The earlier timeout with neard active remains unexplained. Check controller ownership if it returns. NDEF and card emulation remain untested. |
 | Video decoder | Signed MFC 3 and GStreamer 4 pass normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. Each retains decoder state across RTC-woken sleep and then delivers 300 frames. H.264 High, HEVC Main, and HEVC Main 10 pass 4K checks. Video Player starts in Wayland and uses the native decoder. | Confirm physical playback quality. Test further profiles and damaged streams. |
-| Camera | Signed camera 6 tests identify front IMX355 and both rear sensors, IMX386 and IMX363. Supply, pin, controller, and protection state is restored. GNOME Camera and its portal and libcamera backends start in Wayland. | Sensor stream, CSI link, and raw capture remain open for all three sensors. IMX363 needs a matching clock table. ISP, autofocus, and image quality follow capture. |
+| Camera | Signed camera 11 passes front and wide-angle RAW10 color-bar capture and main rear RAW10 frame capture before and after normal reboot. The main sensor pattern is disabled. DMA and hardware restoration pass. GNOME Camera and its backends are installed. | Main pattern output, permanent power control, app capture, ISP, autofocus, and image quality remain open. |
 | GPU | Fifty further signed Mesa runs pass all 150 shader and pixel checks. The fixed 151 MHz operating point remains active. The desktop stays available. | Implement checked dynamic rates, voltage and thermal control, and GPU power transitions. |
 | CPU and thermal control | The CPU guard remains active. The earlier packaged sleep fix passed three long cycles without a watchdog restart. | Qualify further operating points and thermal response. Keep the current limits until these tests pass. |
 | Wi-Fi | Ten-minute Bluetooth discovery with ten Wi-Fi scans and thirty LAN echo replies passes at 5 GHz. Association and small LAN gateway checks pass. Short signed-kernel RTC sleep cycles pass with D0 retention. An immediate repeat fails because the scan wake lock remains active. | Correct the scan and suspend race. Reduce whole-device sleep power. Identify the later modem wake message. Test other Wi-Fi modes and headset traffic. |
@@ -822,3 +824,94 @@ requires named register resources, bus clocks, a PMU link, and interrupts.
 Its power, system MMU, and S2MPU paths need a source audit before use.
 Sensor ID access uses I2C and does not test these capture paths. Keep
 manual capture separate from the normal sleep power baseline.
+
+
+## Signed camera 9 capture result
+
+[COPR build 11621171](https://copr.fedorainfracloud.org/coprs/build/11621171)
+publishes camera `7.3.0-9` from source commit `075d58c`. Host and phone
+signature checks pass. Installation and RPM file verification pass.
+The packaged CSI identity test and all three sensor ID tests pass.
+
+The packaged front IMX355 test captures 3280 by 2464 pixels with a
+4112-byte line pitch. The frame has 10131968 bytes. The wide-angle IMX386
+test captures 4032 by 3016 pixels with a 5040-byte pitch and 15200640 bytes.
+Each test passes all 96 Bayer color-bar checks. DMA completes a frame.
+The buffer boundary is unchanged. MMU and S2MPU fault status stay zero.
+Both capture tests pass again after normal signed-kernel reboot.
+No system service fails after protected startup completes.
+
+The native regulator providers report the physical supplies held by the
+manual power owner. The test removes these providers and the sensor graph.
+It restores reset, pins, clock references, sensor outputs, the I/O supply,
+and the initial CSI power state. All 56 saved CSI context values match.
+The receiver counts embedded packets as WRONG_CONFIG. This documented
+imported-driver behavior remains separate from CRC, ECC, frame size,
+overflow, and DMA faults. Embedded metadata needs further qualification.
+
+A separate local IMX363 trial accepts the actual 24.576 MHz clock and
+uses the existing full-resolution PLL values. The sensor binds on CSI
+link 0 and DMA completes. The trial fails with a frame-height mismatch
+and an interrupt flood. It is not a passed capture test or a published
+clock fix. Its hardware cleanup passes. No shared PLL rate is changed.
+
+The release 9 checkpoint selected camera 9 for userdata. Camera sources and
+hardware settings stay in COPR. GNOME Camera is installed on the phone,
+but there is no normal app capture device. Permanent power control,
+continuous capture, libcamera processing, ISP, autofocus, and image
+quality remain separate work. The CSI domain is active at normal idle.
+Its contribution to sleep power has not been measured.
+
+No userdata or vendor image was flashed. No scene image, proprietary
+blob, SSH key, location, SIM record, or phone number was published.
+
+## Signed camera 11 capture result
+
+[COPR build 11621276](https://copr.fedorainfracloud.org/coprs/build/11621276)
+publishes camera `7.3.0-11` from source commit `1333a65`. Host and phone
+signature checks, installation, and RPM file verification pass. All three
+packaged capture tests pass before and after normal kernel 19 reboot.
+CSI identity and repeat power transitions also pass. No system service
+fails after protected startup.
+
+The front and wide-angle tests retain all 96 Bayer color-bar checks.
+The main IMX363 test captures a nonempty 4032 by 3024 RAW10 frame on link 0.
+Its line pitch is 5040 bytes. Its frame has 15240960 bytes. Frame DMA,
+buffer boundary, MMU and S2MPU checks pass. All 56 saved CSI context values
+and the initial power state are restored. Supply, pin, clock, controller,
+and temporary node cleanup pass. Image quality is not checked.
+
+The main sensor now accepts the actual 24.576 MHz input clock. Its existing
+full-mode PLL values give a 685.056 MHz DDR link. Only this four-lane mode
+is exposed at the new clock. The sensor INCK field is set after the mode
+table. No shared PLL, voltage, or OTP register is changed. The native
+regulator providers report the physical supplies held by the manual owner.
+
+The main built-in pattern still causes a frame-height mismatch and an
+interrupt flood. The main frame test disables that pattern with the native
+V4L2 control. Error checks remain active. Permanent sensor power control,
+continuous capture, Camera app integration, ISP, autofocus, and image
+quality remain open. No new sensor starts automatically.
+
+Release 10 also corrected CSI protection-service checks. Each service must
+be active. A combined `systemctl is-active` command could pass when only
+one listed service was active. Five regression cases check this behavior.
+
+Userdata requires camera 11 for future images. Driver sources and hardware
+settings remain in COPR. The phone keeps its existing userdata and vendor
+images. The latest battery check reports 80 percent, Good health, 28.7 C,
+and charge inhibit. All checked protection services remain active.
+
+## Further GNSS startup comparison
+
+A local comparison sends the 32-byte autobaud sequence in one 35-byte SPI
+transfer. Signed kernel 19 completes this transfer. The MCU wake handshake
+passes on its first poll. All 45 startup bytes are sent. One hundred receive
+polls still return no synchronization reply. The timeout is the BBD reply
+deadline. It is not a SPI transfer timeout.
+
+All three supplies, GPIO values and directions, and controller state are
+restored. Both manual modules are removed. No system service fails. The
+comparison stays outside the RPM because it does not fix startup. GPS
+firmware startup, useful payloads, Linux GNSS integration, and satellite
+positioning remain open. No cellular traffic or location test was run.

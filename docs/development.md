@@ -214,14 +214,18 @@ It includes `libcamera-gstreamer` and `pipewire-plugin-libcamera` for
 camera access through GStreamer and PipeWire.
 `xdg-desktop-portal-gtk` supplies the GTK backend and requires the main
 desktop portal. Camera uses its camera access interface.
-Camera release 6 requires kernel 19 for camera I/O and the oscillator
-entry. Its new sensor and CSI probes stay manual until device tests pass.
-The app reports no camera until capture interfaces are ready. Signed
-camera 6 tests identify the front sensor and both rear sensors. All three
-checks pass again after the third normal kernel 19 boot. The manual RPM
-test uses native I2C mode and the controller clock request. It restores the saved
-pin and supply state. No sensor starts automatically. Sensor streaming and
-raw capture remain open.
+Camera release 11 requires kernel 19 for camera I/O and the oscillator
+entry. It owns the sensor and CSI test sources and hardware settings.
+Userdata selects this signed RPM. No camera sensor starts automatically.
+
+The packaged front IMX355 and rear wide-angle IMX386 RAW10 color-bar
+capture tests pass before and after normal reboot. Each passes 96 Bayer
+sample checks, DMA completion, and saved-state restoration. Signed camera
+11 also captures a nonempty main IMX363 full-resolution frame before and
+after normal reboot. Its pattern is disabled because it causes a receiver
+height mismatch. The manual capture interface does not
+provide Camera app capture. Permanent sensor power control, libcamera,
+ISP, autofocus, and image quality remain open.
 
 ## Charge policy checks
 
