@@ -793,7 +793,7 @@ applies to the listed function. Other functions remain open.
 | Wi-Fi | Startup, association, routing, and transfers pass. Release 9 D0 mode passed three long sleep cycles: 85.5, 301.2, and 307.7 seconds. No command timeout or firmware trap occurred. Runtime 30 selects the tested setting. The clean WFI RAM kernel also passed a 45.5-minute USB-free cycle with Power wake and desktop return in 1–2 seconds. | Signed kernel 18 passes two normal boots. Test sleep with the signed image. Reduce sleep power use. Test other Wi-Fi modes and headset traffic. |
 | Battery and charging | Gauge startup and percentage reporting pass. Runtime 33 checks presence, health, voltage, capacity, and temperature on every timer run. Invalid readings select inhibit. | Test unplugged use, the 80% stop and 78% restart thresholds, and temperature limits. |
 | NFC | Controller startup, target detection, and two read-only ISO-DEP data tests pass. Thirty standalone polling cycles also pass. Twenty cycles kept the controller powered. | Repeat physical tag removal and reading. The earlier timeout with neard active remains unexplained. NDEF and card emulation are untested. |
-| RTC | Time reads and checked UTC writes pass with RTC release 3. Runtime release 31 advances boot time from RTC and synchronizes hardware time after NTP. Normal reboot passes. | Implement alarms. Test backup retention and wake alarms. |
+| RTC | Checked time and alarm writes pass. Signed RTC 4 and runtime 36 pass normal reboot. Nine awake alarms produce IRQ 128 and RTC events. | Test wake from sleep and backup retention. Startup does not set an alarm time. |
 | GPU and CPU | Display and GPU startup pass. Earlier GPU shader checks pass at a fixed clock. CPU protection runs. The RPM sleep unit passed three long cycles with no watchdog restart. | Add and test dynamic clocks and power transitions. Keep the tested protection limits. |
 | GNSS | GPIO, MCU wake, and an empty SSI header test pass. Release 6 checks both receive header lengths. The boot check restores state and removes its modules. | Implement firmware startup, payload reception, the Linux GNSS interface, gpsd support, and a satellite fix. |
 | Camera | GPIO startup and PMIC restoration pass. Kernel 16 clock checks still show 24.576 MHz on all four CIS outputs. No checked parent gives exact 24 or 26 MHz. | Correct sensor clocks. Add supplies, sensor identification, CSI, ISP, and capture. |
@@ -801,7 +801,7 @@ applies to the listed function. Other functions remain open.
 | Audio | Speaker playback, volume keys, browser microphone input, and native call audio pass. Protection is active. All 69 AOC services are present. | Test Bluetooth call routing and headset microphone input. |
 | Vibration and ringtone | The user confirmed ringtone and a 100 ms incoming-call vibration. Firmware extraction, motor startup, and feedback integration pass. | Test full vibration gain and suspend. The tested gain limit is ten percent. |
 | Bluetooth | Earlier mouse input and headset media audio pass. Controller startup and two-minute discovery pass. Wi-Fi remains connected. | Test headset microphone input, call routing, keyboard input, and coexistence with Wi-Fi. |
-| Video | H.264 decoding and seeking pass. A ten-minute 1080p hardware decode passed all 18000 frames. | Test suspend and other hardware codecs. Repeat long playback through the desktop app. |
+| Video decoder | Signed MFC 3 and GStreamer 4 pass normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. H.264 and HEVC resolution changes pass. Ten-bit HEVC and VP9 pass native P010 pixel checks. | Test desktop playback, more profiles and damaged streams, and decoder state across sleep. |
 
 ## Fix order
 
@@ -814,7 +814,7 @@ has not yet confirmed the function. Validation can find further faults.
 | 1 | System sleep power use | Measure | Three long Wi-Fi D0 cycles passed with the packaged GEMS response and CPU sleep fixes. No early modem wake, Wi-Fi fault, storage fault, or watchdog restart occurred. Runtime 30 selects this setting. Measure sleep power use before enabling automatic suspend. |
 | 2 | Battery and charging | Validate | Check unplugged use, 80% charge stop, 78% charge restart, and temperature limits. |
 | 3 | NFC tag reading | Validate | Thirty standalone polls pass. Repeat tag removal and read-only data reading without a controller reset. Check daemon ownership if the earlier timeout returns. |
-| 4 | RTC alarms and retention | Implement and validate | Time setting and boot time policy pass. Add alarm IRQ support, then test wake alarms and backup retention. |
+| 4 | RTC alarms and retention | Implement and validate | Time setting and boot time policy pass. Signed alarm IRQ tests pass. Test wake from sleep and backup retention. |
 | 5 | GPU and CPU power control | Implement and validate | Add dynamic clocks and test power transitions with the protection limits active. |
 | 6 | GNSS | Implement | Start firmware, receive payloads, add the Linux GNSS interface and gpsd support, then obtain a satellite fix. |
 | 7 | Camera | Implement | Select correct sensor clocks. Add supplies and identification, then CSI, ISP, and capture. |
@@ -865,7 +865,7 @@ No SSH public key was committed.
 | Wi-Fi | Startup passed. A scan found 13 networks. | Earlier connection and routing tests reached 440 Mbps download and 230 Mbps upload. Repeat connection after this clean install. |
 | Bluetooth | Startup passed. The controller is powered. | Earlier mouse input passed. On 27 December 2026, the user confirmed headset audio. Headset microphone input and coexistence tests remain open. |
 | Audio | Both factory calibration checks passed. Speaker controls are 1000, gain 17, and digital volume 817. PipeWire starts muted. | Earlier speaker playback and volume key tests passed. On 27 December 2026, the user confirmed Bluetooth headset audio and browser microphone input through YouTube voice search. Bluetooth headset microphone input remains untested. |
-| Video | The decoder node starts. GStreamer selects the private V4L2 plugin. The packaged Video Player launcher passes its checks and runs `--help`. | Earlier generated H.264 decoding and seeks passed. Test a longer clip. |
+| Video decoder | Signed MFC 3 and GStreamer 4 pass normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. H.264 and HEVC resolution changes pass. Ten-bit HEVC and VP9 pass native P010 pixel checks. | Test desktop playback, more profiles and damaged streams, and decoder state across sleep. |
 | NFC | Controller startup, initialization, and target detection passed. Six standalone scans passed after recovery. Two read-only ISO-DEP tests each read a 40-byte card directory response with status `9000`. | The earlier stalled state needs a confirmed cause. Repeat after tag removal. NDEF reading, payments, and card emulation remain untested. |
 | Settings | The desktop package remains installed. | Earlier Settings tests passed. Repeat the remaining panels. |
 
@@ -1644,3 +1644,32 @@ scans, thirty LAN echo replies, and sixty Bluetooth state checks pass.
 Wi-Fi stays connected. Bluetooth discovery stops correctly. The test
 uses only the local network. No cellular data, SMS, or call test is run.
 Headset traffic, other Wi-Fi modes, and signed-image sleep tests remain open.
+
+## Signed RTC and video checkpoint, 30 December 2026
+
+Signed RTC 4, MFC 3, GStreamer V4L2 4, and runtime 36 are installed.
+Normal reboot passes on kernel 18. Nine awake RTC alarms produce native
+IRQ 128 and RTC events. Checked writes and native startup pass. All test
+alarms are cancelled. Sleep wake and backup retention remain open.
+
+H.264, HEVC, VP8, and VP9 each pass 900 Full HD frames. H.264 and HEVC
+resolution changes pass. Ten-bit HEVC and VP9 pass 300 frames each and
+native P010 pixel comparisons. All four signed codecs recover after
+stopped and truncated streams. Desktop playback, more profiles and
+damaged streams, and decoder state across sleep remain open.
+
+The old RTC preparation driver had no checked alarm interface. The MFC
+qualification patch exposed H.264 only. GStreamer lacked Samsung PM12
+capture mapping. The RPM updates correct these gaps. Runtime 36 owns the
+MFC and plugin dependencies. The builder requires runtime 36 for future
+userdata images.
+
+Phosh, slot confirmation, modem registration, Wi-Fi, Bluetooth, and
+protection checks pass. No system service fails. New checked kernel, UFS,
+PHY, modem PCIe, and Wi-Fi fault counts are zero. Known startup notices are
+counted separately. Eight further CPU guard policy tests pass locally.
+No physical heat test or CPU limit change is used.
+
+See [the unattended report](unattended-driver-review.md#native-rtc-alarms-and-video-codecs-30-december-2026)
+for signed build links and test details. GNSS firmware startup, camera
+clock control, and dynamic GPU rates remain implementation work.

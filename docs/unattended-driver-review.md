@@ -2,9 +2,10 @@
 
 Review date: 30 December 2026.
 
-RTC time setting and boot time policy are now implemented. GNSS receive
-validation is corrected. The device passed further NFC, video, and GPU
-checks. Camera capture and satellite positioning remain incomplete.
+RTC time and alarm writes are implemented. Four native video codecs
+and ten-bit capture pass. Signed packages pass normal reboot. GNSS receive
+validation is corrected. The device passed further NFC and GPU checks.
+Camera capture and satellite positioning remain incomplete.
 
 ## Work and remaining tests
 
@@ -13,10 +14,10 @@ replace a physical audio, display, tag, or vibration test.
 
 | Driver or function | Work completed | Remaining work |
 | --- | --- | --- |
-| RTC | Added checked UTC time writes to the S2MPG10 RTC. Invalid dates and out-of-range years are rejected. Runtime reads RTC before system initialization and moves time forward only. A timer writes RTC after NTP synchronization. Signed RPM installation and normal reboot pass. | Add alarm IRQ support. Test wake alarms and backup retention after power removal. |
+| RTC | Checked time and alarm writes pass. Signed RTC 4 and runtime 36 pass normal reboot. Nine awake alarms produce IRQ 128 and RTC events. | Test wake from sleep and backup retention. Startup does not set an alarm time. |
 | GNSS | Fixed the missing length check in the second SSI header. Nine regression cases pass. Both modules compile for kernel 16. Device wake and the empty SSI transfer pass. GPIO and supply state are restored. | Implement the BCM47765 firmware startup protocol, receive useful payloads, add the Linux GNSS interface and gpsd support, and obtain a satellite fix. |
 | NFC | Added `neard-tools` to userdata. Ten enable/poll/disable cycles and twenty polls with the controller kept powered pass. The tests read no tag data. Earlier user tests detected tags and read two ISO-DEP responses. | Repeat physical tag removal and data reading. The earlier timeout with neard active remains unexplained. Check controller ownership if it returns. NDEF and card emulation remain untested. |
-| Video decoder | The native V4L2 decoder passed a ten-minute 1080p H.264 test. All 18000 frames were delivered with valid timestamps. The test used generated video and kept thermal and audio protection active. | Repeat long playback in the desktop app. Test other codecs and decoder state across suspend. |
+| Video decoder | Signed MFC 3 and GStreamer 4 pass normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. H.264 and HEVC resolution changes pass. Ten-bit HEVC and VP9 pass native P010 pixel checks. | Test desktop playback, more profiles and damaged streams, and decoder state across sleep. |
 | Camera | Added the manual camera test RPM to userdata. Repeated clock and PMIC tests on kernel 16. The PMIC test restored all output state. All four CIS clocks still report 24.576 MHz. No checked parent gives exact 24 or 26 MHz. | Correct clock control before sensor startup. Add supplies, sensor identification, CSI, ISP, and capture. |
 | GPU | Repeated the signed Mesa shader check twenty times. The fixed 151 MHz operating point remains active. The desktop stays available. | Implement checked dynamic rates, voltage and thermal control, and GPU power transitions. |
 | CPU and thermal control | The CPU guard remains active. The earlier packaged sleep fix passed three long cycles without a watchdog restart. | Qualify further operating points and thermal response. Keep the current limits until these tests pass. |
@@ -376,3 +377,64 @@ scans, thirty LAN echo replies, and sixty Bluetooth state checks pass.
 Wi-Fi stays connected. Bluetooth discovery stops correctly. The test
 uses only the local network. No cellular data, SMS, or call test is run.
 Headset traffic, other Wi-Fi modes, and signed-image sleep tests remain open.
+
+## Native RTC alarms and video codecs, 30 December 2026
+
+RTC release 4 binds the existing S2MPG10 MFD child. It uses the named
+alarm IRQ and native register maps. Alarm writes check dates, update
+completion, and hardware readback. The C tests cover busy updates, timeout
+limits, and all alarm I/O failure points. Six awake alarms pass during
+module tests. The final three also pass module removal and clock service
+restoration. Three further alarms pass after signed installation and
+normal reboot. Each produces IRQ 128 and RTC alarm flags. All test alarms
+are cancelled. No sleep or cellular test is used.
+
+The imported MFC driver already has native HEVC, VP8, and VP9 paths. The
+earlier qualification patch exposed H.264 only. Release 3 uses one codec
+check for format lookup and enumeration. All four codecs pass three
+Full HD, eight-bit stream starts, with 900 frames per codec. H.264 and HEVC
+pass changes from 720p to 1080p and then 360p, with 30 frames at each size.
+
+GStreamer release 4 maps Samsung fourcc `PM12` to two-plane `P010_10LE`.
+The missing mapping stopped ten-bit capture. Signed HEVC and VP9 now each
+deliver all 300 ten-bit frames. The first three native P010 frames match
+software decode. Eight-bit pixel checks pass for all four codecs. Native
+P010 is compared directly. Conversion to another ten-bit format introduced
+one-value rounding differences in the earlier test.
+
+After normal reboot, each signed codec passes a stopped stream, a truncated
+stream, and a further complete 300-frame stream. Cleanup finishes within
+the test limit. The reusable check is in the COPR driver source. These
+checks use synthetic local files. Desktop playback, more profiles and
+damaged streams, and decoder state across sleep remain open.
+
+| Package | Release | Signed COPR build |
+| --- | --- | --- |
+| `pixel6a-rtc` | `7.3.0-4` | [11611487](https://copr.fedorainfracloud.org/coprs/build/11611487) |
+| `pixel6a-mfc` | `7.3.0-3` | [11611543](https://copr.fedorainfracloud.org/coprs/build/11611543) |
+| `pixel6a-gstreamer-v4l2` | `1.28.10-4` | [11611544](https://copr.fedorainfracloud.org/coprs/build/11611544) |
+| `pixel6a-runtime` | `1.0-36` | [11611577](https://copr.fedorainfracloud.org/coprs/build/11611577) |
+
+Host and device signatures pass. All four RPMs are installed. Normal boot
+passes on signed kernel 18. Phosh, boot slot confirmation, RTC, modem
+registration, Wi-Fi scans, LAN echoes, Bluetooth discovery, and protection
+services pass. No system service fails. New checked kernel, UFS, PHY,
+modem PCIe, and Wi-Fi fault counts are zero. Known startup notices are
+counted separately. The battery reports 88 percent and Good health.
+
+Runtime 36 owns the MFC 3 and GStreamer 4 dependencies. The builder
+requires runtime 36 for future userdata images. RTC startup checks wake
+capability and does not set an alarm time. Linux holds a wake-capable RTC
+module. Use a normal reboot for module replacement. Wake from sleep and
+backup retention remain open.
+
+Eight further CPU guard tests pass locally. They check sensor failures,
+invalid values, each hot CPU sensor, battery limits, and recovery
+hysteresis. The existing RPM build passes 79 runtime tests. No real heat
+test or CPU limit change is used.
+
+GNSS firmware startup, camera clock control, and dynamic GPU rates remain
+implementation work. The camera clock audit finds no exact 24 or 26 MHz
+parent. A shared PLL also supplies memory and core paths. Keep that rate
+until its dependencies are understood. GNSS transport tests do not prove
+firmware startup or satellite reception.
