@@ -173,13 +173,13 @@ The boot image uses the kernel from the COPR package.
 
 The current COPR kernel ABI is `7.3.0-pixel6a.fc45.aarch64`.
 Kernel and driver RPMs use version `7.3.0`. Boot support uses `1.0-2.fc45`.
-Runtime uses `1.0-33.fc45`. Runtime modules use `1.0-2.fc45`.
+Runtime uses `1.0-36.fc45`. Runtime modules use `1.0-2.fc45`.
 Driver names have no kernel generation suffix.
 After this update, run `make -B build`. Build boot and userdata together
 so their kernel modules match. Existing image targets
 do not rebuild when package versions change.
 
-The image installs `pixel6a-runtime >= 1.0-33`. Its dependencies include
+The image installs `pixel6a-runtime >= 1.0-36`. Its dependencies include
 `pixel6a-boot-support >= 1.0-2` and the signed driver packages.
 The runtime supplies protected battery, CPU, audio, radio, display, and
 GPU startup. It also supplies NFC, camera GPIO, media keys, and display
@@ -187,7 +187,7 @@ wake helpers. Its source-built helper modules require the exact kernel ABI.
 Runtime release 31 starts the checked RTC interface with RTC release 3.
 It advances boot time from RTC and synchronizes hardware UTC after NTP.
 Runtime release 32 requires GNSS release 6 for both SSI length checks.
-RTC alarms and satellite reception remain open.
+RTC release 4 passes checked wake alarms. Satellite reception remains open.
 Runtime release 11 starts the modem on kernel release 8. It prepares stock
 inputs, starts the file service, boots the CP, and starts SIT ModemManager.
 Carrier files and private NV state stay on the phone. Stock partitions stay
@@ -210,9 +210,18 @@ GTK renderer. The user confirmed native screen output and brightness.
 See [driver checks](driver-support.md) for results and open tests.
 
 Userdata includes GNOME Camera from the Fedora `snapshot` package.
-Camera release 4 requires kernel 19 for camera I/O and the oscillator
+It includes `libcamera-gstreamer` and `pipewire-plugin-libcamera` for
+camera access through GStreamer and PipeWire.
+`xdg-desktop-portal-gtk` supplies the GTK backend and requires the main
+desktop portal. Camera uses its camera access interface.
+Camera release 6 requires kernel 19 for camera I/O and the oscillator
 entry. Its new sensor and CSI probes stay manual until device tests pass.
-The app can report no camera until these interfaces are ready.
+The app reports no camera until capture interfaces are ready. Signed
+camera 6 tests identify the front sensor and both rear sensors. All three
+checks pass again after the third normal kernel 19 boot. The manual RPM
+test uses native I2C mode and the controller clock request. It restores the saved
+pin and supply state. No sensor starts automatically. Sensor streaming and
+raw capture remain open.
 
 ## Charge policy checks
 
@@ -487,8 +496,9 @@ directly bypasses this notice and does not test the normal desktop path.
 `systemctl suspend` returns before the full sleep cycle ends. A measurement
 helper must subscribe to logind's `PrepareForSleep` signal before it requests
 sleep. Record the final readings only after the false resume notice.
-Keep Wi-Fi SSH idle during a watched USB-free test. The current RTC has
-no wake alarm, so the user must be available to press Power.
+Keep Wi-Fi SSH idle during a watched USB-free test. RTC release 4 passes
+checked wake alarms. Use a tested alarm helper for unattended sleep. For
+a manual wake test, the user must be available to press Power.
 
 See [the USB-free test result](driver-support.md#unplugged-wi-fi-power-check)
 for timing, the power estimate, and the remaining CPU idle and modem wake

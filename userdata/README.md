@@ -30,8 +30,11 @@ to select another account before a build.
 
 Publish the required signed driver packages in COPR before this build.
 The GStreamer RPM supplies the Video Player wrapper. The builder installs
-GNOME Camera from the Fedora `snapshot` package. Camera capture still needs
-sensor and CSI device tests. App installation does not prove capture.
+GNOME Camera from the Fedora `snapshot` package. It also installs the
+GStreamer and PipeWire libcamera backends and the GTK desktop portal.
+The GTK portal package requires the main desktop portal. Camera release 6
+supplies the manual sensor ID tests. Camera capture still needs sensor
+and CSI tests. App installation does not prove capture.
 
 `KERNEL_PACKAGE` selects the kernel package for both userdata and boot.
 Its default is `kernel-pixel6a >= 7.3.0-19`. Use a release supported by the runtime

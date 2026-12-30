@@ -13,7 +13,7 @@ prepare_root "$@"
 "${dnf[@]}" --repo="$copr_repo,fedora-cisco-openh264" --best install \
     "${KERNEL_PACKAGE:-kernel-pixel6a >= 7.3.0-19}" \
     'pixel6a-runtime >= 1.0-36' \
-    'pixel6a-camera >= 7.3.0-4' \
+    'pixel6a-camera >= 7.3.0-6' \
     selinux-policy-targeted \
     wpa_supplicant \
     @phosh-desktop \
@@ -27,13 +27,16 @@ prepare_root "$@"
     gnome-control-center \
     gstreamer1-plugin-libav \
     grim \
+    libcamera-gstreamer \
     libcamera-tools \
     neard-tools \
     mpv \
     nautilus \
+    pipewire-plugin-libcamera \
     seatd \
     snapshot \
     wtype \
+    xdg-desktop-portal-gtk \
     upower \
     gnome-keyring \
     gnome-bluetooth \

@@ -3,8 +3,8 @@
 Review date: 30 December 2026.
 
 RTC time and alarm writes are implemented. Four native video codecs
-and ten-bit capture pass. Signed packages pass normal reboot. GNSS receive
-validation is corrected. The device passed further NFC and GPU checks.
+and ten-bit capture pass. Signed kernel 19, camera 6, and GNSS 7 pass installation. GNSS receive
+validation and long SPI polling are corrected. The device passed further NFC and GPU checks.
 Camera capture and satellite positioning remain incomplete.
 
 ## Work and remaining tests
@@ -15,20 +15,20 @@ replace a physical audio, display, tag, or vibration test.
 | Driver or function | Work completed | Remaining work |
 | --- | --- | --- |
 | RTC | Checked time and alarm writes pass. Signed RTC 4 and runtime 36 pass normal reboot. Nine awake alarms produce IRQ 128 and RTC events. USB-free cycles of 60.3 and 299.9 seconds and four decoder sleep cycles wake from RTC. | Test longer wake cycles and backup retention. Startup does not set an alarm time. |
-| GNSS | Both SSI length checks pass. New manual BBD synchronization source passes fourteen further tests and compiles for kernel 18. Short device writes send 45 bytes. One hundred polls return no valid reply. GPIO, supply, and controller state are restored. | The kernel 19 polling correction passes a bounded device repeat. Test the signed kernel, then implement firmware startup, useful payload reception, Linux GNSS and GPS service integration, and a satellite fix. Stock programs also need Android dependencies. |
+| GNSS | Signed kernel 19 and GNSS 7 send 45 startup bytes without a SPI transfer timeout. Both SSI length checks and fourteen synchronization cases pass. GPIO, supply, and controller state are restored. | One hundred polls return no startup reply. A separate controller clock-request test gives the same result. Implement firmware startup, useful payload reception, Linux GNSS and GPS service integration, and a satellite fix. Stock programs need Android dependencies. |
 | NFC | Added `neard-tools` to userdata. Ten enable/poll/disable cycles and twenty polls with the controller kept powered pass. The tests read no tag data. Earlier user tests detected tags and read two ISO-DEP responses. | Repeat physical tag removal and data reading. The earlier timeout with neard active remains unexplained. Check controller ownership if it returns. NDEF and card emulation remain untested. |
 | Video decoder | Signed MFC 3 and GStreamer 4 pass normal reboot. All four codecs pass 900 Full HD frames each, stopped and truncated streams, and full-stream recovery. Each retains decoder state across RTC-woken sleep and then delivers 300 frames. H.264 High, HEVC Main, and HEVC Main 10 pass 4K checks. Video Player starts in Wayland and uses the native decoder. | Confirm physical playback quality. Test further profiles and damaged streams. |
-| Camera | New source imports guarded IMX363, IMX386, and GS101 CSI drivers. All five camera modules compile for kernel 18. Twelve clock checks pass. Seven PMIC voltage and limit reads pass on the phone. Kernel 19 source adds the IMX355 oscillator entry and missing camera I/O supply. | Boot the new kernel. Check each sensor supply, reset, clock pin, ID, CSI link, and raw frame. IMX363 still needs a matching clock table. ISP, autofocus, and image quality follow capture. |
+| Camera | Signed camera 6 tests identify front IMX355 and both rear sensors, IMX386 and IMX363. Supply, pin, controller, and protection state is restored. GNOME Camera and its portal and libcamera backends start in Wayland. | Sensor stream, CSI link, and raw capture remain open for all three sensors. IMX363 needs a matching clock table. ISP, autofocus, and image quality follow capture. |
 | GPU | Fifty further signed Mesa runs pass all 150 shader and pixel checks. The fixed 151 MHz operating point remains active. The desktop stays available. | Implement checked dynamic rates, voltage and thermal control, and GPU power transitions. |
 | CPU and thermal control | The CPU guard remains active. The earlier packaged sleep fix passed three long cycles without a watchdog restart. | Qualify further operating points and thermal response. Keep the current limits until these tests pass. |
 | Wi-Fi | Ten-minute Bluetooth discovery with ten Wi-Fi scans and thirty LAN echo replies passes at 5 GHz. Association and small LAN gateway checks pass. Short signed-kernel RTC sleep cycles pass with D0 retention. An immediate repeat fails because the scan wake lock remains active. | Correct the scan and suspend race. Reduce whole-device sleep power. Identify the later modem wake message. Test other Wi-Fi modes and headset traffic. |
 | Bluetooth | Controller startup and ten-minute discovery with Wi-Fi scans and LAN echo replies pass. Wi-Fi stays connected. Earlier user tests passed mouse input and headset media audio. | Test headset microphone input, call routing, keyboard input, and long audio traffic with Wi-Fi. |
-| Battery and charging | Gauge reporting and charge policy remain active. At 99 percent and about 30.6 C, charging is inhibited as expected. | Test USB removal, the 80 percent stop and 78 percent restart thresholds, temperature limits, and sleep power use. |
+| Battery and charging | Gauge reporting and charge policy remain active. At 80 percent and 30.2 C, the policy selects charge inhibit. Health is Good. | Repeat the physical 80 percent stop test. Test the 78 percent restart threshold, USB removal, temperature limits, and sleep power use. |
 | Display and touch | Phosh and phoc remain active. The backlight interface is present. Earlier user tests passed touch, brightness, and screen wake. | Repeat physical display wake and input checks after the next image flash. |
 | Audio and amplifiers | All 69 AOC services are present. Factory calibration and speaker protection remain verified. Earlier user tests passed speakers, browser microphone input, call speech, and call volume. | Test Bluetooth call routing and headset microphone input. No audio was recorded during this review. |
 | Vibration | Existing firmware extraction, motor startup, and feedback settings remain installed. Earlier user tests passed the bounded pulse and incoming-call vibration. | Test full output gain and suspend. The current tested gain limit remains ten percent. |
 | Modem, calls, and SMS | Modem startup and registration pass. Earlier user tests passed LTE data, SMS in both directions, call speech, ringtone, and volume control. | Qualify IMS/VoLTE, other carrier modes, and long-term operation. No cellular traffic, SMS, or call test was run during this review. |
-| Boot, storage, and USB | Signed kernel 18 is installed in boot_a and the root filesystem. Two normal boots pass. The temporary recovery guard is removed. Root storage, startup services, Wi-Fi, and modem registration pass. Earlier clean RAM sleep tests had no UFS or PHY faults. | Rebuild all images and repeat flash validation after the new RPMs are available. |
+| Boot, storage, and USB | Signed kernel 19 is installed in boot_a and the root filesystem. Its full partition readback matches. Normal boots pass. The temporary recovery guard is removed. Root storage, startup services, Wi-Fi, and modem registration pass. Earlier clean RAM sleep tests had no UFS or PHY faults. | Rebuild all images and repeat flash validation after the new RPMs are available. |
 | Trusty, GSA, and hardware helpers | Existing signed packages remain in use. AOC authentication, hardware nodes, firmware extraction, and protected startup pass. | Continue regression checks when the kernel or hardware node sources change. |
 
 ## RTC change
@@ -640,7 +640,7 @@ magcc, and uinput device paths in USF. The Goodix startup file names
 They do not prove a working driver. No Android service was started.
 Private stock inputs stay on the phone and outside Git and COPR.
 
-## Local kernel 19 test image
+## Earlier local kernel 19 test image
 
 The diagnostic image is `build/night/kernel19-test/boot.img`. It contains
 the new kernel and our kernel 18 initramfs. All 55 COPR source patches
@@ -649,8 +649,9 @@ Header v4, OS 17.0.0, patch level 2026-12, LZ4, PARTLABEL root,
 64 MiB size, AVB, and image hash checks pass. The manifest records source
 hashes and two generated host capability differences.
 
-This image has not been booted or flashed. The new source is not yet in
-signed COPR RPMs. The installed signed kernel 18 checkpoint stays in use.
+This local diagnostic image was not booted or flashed. The later signed
+COPR kernel 19 replaced the installed kernel 18 checkpoint. The following
+RAM test plan records the earlier preparation stage.
 
 Before a RAM boot, save and verify the installed kernel 18 `vmlinuz`.
 Stage the matching new uncompressed `Image` for the runtime build-note
@@ -667,8 +668,8 @@ active. A successful transfer or frame does not prove correct sleep power.
 ## Signed package publication and Camera app
 
 COPR source commit `414927a` contains the camera and SPI changes.
-Commit `bb7f693` adds the driver patch whitespace rules. The three COPR
-package entries now use this source commit. Earlier queued builds pointed
+Commit `bb7f693` adds the driver patch whitespace rules. The first three COPR
+package builds use this source commit. Camera 6 later uses `158ce36`. Earlier queued builds pointed
 to an old commit. They were canceled before device installation.
 
 | Package | Release | COPR build |
@@ -677,11 +678,147 @@ to an old commit. They were canceled before device installation.
 | pixel6a-camera | 7.3.0-4 | [11620834](https://copr.fedorainfracloud.org/coprs/build/11620834) |
 | pixel6a-gnss | 7.3.0-7 | [11620835](https://copr.fedorainfracloud.org/coprs/build/11620835) |
 
-These builds are in progress. Signed package installation and normal
-kernel boot still need verification. Camera and GNSS package requirements
-select kernel 19. The builder also selects kernel 19 and camera release 4.
+All three COPR builds pass. Host and phone RPM signature checks pass.
+The normal `make boot` build passes with the signed kernel 19 RPM. Its
+header, AVB footer, kernel, initramfs, and hash checks pass. The full boot_a
+readback matches. Signed installation and two normal boots pass. Userdata
+and vendor boot are kept. Camera and GNSS package requirements
+select kernel 19. The builder selects kernel 19. Its later update requires camera release 6.
 
 GNOME Camera `snapshot-51.0-2.fc45.aarch64` is installed on the phone.
 Its Fedora package signature and desktop file checks pass. Userdata now
 installs this package. Camera capture remains incomplete. The app needs
 working sensor and capture interfaces before it can take a picture.
+
+## Pin control debug read fault
+
+A broad read of pin control debug files on kernel 18 causes a synchronous
+external abort in `samsung_pinconf_rw`. A later reader blocks in
+`pinmux_pins_show`. The required front clock pin read succeeds before this
+fault. Its off-state is function 0, value 0, pull-down 1, drive 0,
+power-down function 2, and power-down pull 1. The pin is unclaimed.
+
+Do not repeat a broad pin control scan. Read only the required controller
+after checking its power state. The kernel fault needs a separate source
+audit. A normal kernel 18 reboot was requested to clear the blocked reader.
+SSH did not return after the extra wait. The user entered Fastboot.
+Our saved signed kernel 18 image restored USB SSH in a RAM boot. Native
+display, audio, desktop, GNSS startup, and protection services pass again.
+No kernel RPM or boot partition was changed before this recovery request.
+
+The front clock pin test module compiles for the kernel ABI. It uses the
+existing pin function and Linux pin control APIs. It restores the recorded
+off-state after sensor identification. The test script checks the complete
+pin state, camera I/O supply, controller state, and protection services.
+The first clock pin trial stops before power with a pin controller name
+error. The corrected native device name is `10840000.pinctrl`. Further
+power, ID, and cleanup checks are recorded below.
+
+The Camera startup test finds a missing desktop portal. The GTK portal
+package and its main portal dependency are now installed. GStreamer and
+PipeWire libcamera backends are also installed. All these packages are
+selected by userdata. Wi-Fi is connected and cellular data is disconnected
+during package downloads. Camera capture still needs hardware tests.
+
+Camera starts in the normal Wayland session after these package changes.
+The portal camera interface responds with `IsCameraPresent=false`. This
+confirms the app and portal integration. It does not prove sensor capture.
+The startup test ends after twelve seconds and leaves the desktop running.
+
+
+## Persistent kernel 19 and front camera ID
+
+Signed kernel 19, camera 4, and GNSS 7 are installed. The new normal boot
+image uses the signed kernel RPM. Its SHA-256 is
+`f0aa9c43fd803b9af5b91f6eaa1b4d004a16b3cd443d70782bb09ae93869b3df`.
+A full backup and readback check pass before and after the boot_a update.
+Two normal boots pass. Desktop, protected audio, CPU,
+charging, modem, GNSS startup, and slot confirmation services pass. No
+system service fails. No temporary recovery guard remains. Userdata and
+vendor boot are kept.
+
+The front test now enables LDO15S at 1.8 V. AVDD and DVDD status each
+report `0x02`, which means voltage ready. Reset is high, and the clock
+reports 24.576 MHz. The I2C read still times out until the temporary USI
+node includes `samsung,clkreq-on`. The controller receives interrupts
+during the failed read. The stock bus pull-ups alone do not fix it.
+The earlier test overlay also needed native `USI_MODE_I2C` instead of a
+numeric mode that selected SPI. The clock request then fixes the timeout.
+No shared PLL, voltage, OTP, or calibration value is changed.
+
+Four front ID checks return IMX355 `0x0355`. Three run in one boot. The
+fourth runs after the second normal kernel 19 boot. The test records the
+initial pin values, including the different I2C pin state after a fresh
+boot. Pin, supply, controller, reset, PMIC output, and protection state
+are restored. The driver rejects missing saved pin values. Seventeen
+source cases test count, type, and value errors. Camera release 5 includes
+this manual test and its temporary overlay. It has no sensor startup.
+Rear sensor ID tests pass in the later shared test. Raw capture, CSI, ISP,
+and image quality remain open.
+
+The signed GNSS 7 test sends all 45 bytes without a SPI transfer timeout.
+The MCU handshake and SSI access pass. One hundred bounded polls receive
+no synchronization reply. The module returns a timeout and restores all
+three supplies, GPIO, and controller state. Firmware startup and satellite
+positioning remain open. The existing runtime check remains unchanged.
+
+GNOME Camera starts with the installed portal and libcamera backends.
+The portal returns `IsCameraPresent=false`. This confirms app integration
+and the current capture gap. Userdata selects these packages and camera
+release 6. Private keys and stock files stay outside the commits.
+
+
+## Both rear sensor IDs
+
+The rear IMX386 returns `0x0386`. The rear IMX363 returns `0x0363`.
+Both separate manual tests pass. A shared helper then repeats all three
+sensor ID checks in one boot. Each selected SLG51000 output reports
+voltage ready. The IMX363 test checks all five outputs. The helper keeps
+factory voltage and calibration values unchanged. Each test restores
+pin, supply, reset, controller, and protection state.
+
+The first shared test fails because a second embedded Device Tree array
+has insufficient alignment. The fixed generator aligns each array to
+eight bytes. All three shared tests then pass. The output validation and
+partial cleanup code passes 792 source cases. Saved pin validation passes
+17 cases. The existing clock checks pass twelve cases. All five camera
+RPM modules compile and link. Camera release 6 includes this shared manual
+test. It has no automatic sensor startup.
+
+IMX363 ID access works at the current 24.576 MHz output. This does not
+prove that its 24 MHz stream table is correct. Stock uses 26 MHz. Correct
+the capture table without changing a shared PLL. All three sensors still
+need native CSI transfer, raw capture, ISP, autofocus, and image tests.
+
+## Signed camera 6 installation
+
+Camera release 6 passes [COPR build 11620983](https://copr.fedorainfracloud.org/coprs/build/11620983)
+from source commit `158ce36`. Host and phone RPM signature checks pass.
+The package is installed on the phone. All three packaged sensor ID tests
+pass. Each test restores hardware state and leaves the manual modules off.
+The installed files pass RPM verification.
+
+A separate GNSS comparison adds only the native controller clock-request
+property to a temporary test node. All 45 startup bytes transfer, but
+one hundred polls still return no reply. Supply, GPIO, and controller
+restoration passes. This change stays outside the RPM because it does
+not fix firmware startup. GNSS 7 and the checked runtime startup remain
+installed. No cellular traffic test is used.
+
+The latest battery check reports 80 percent, Good health, 30.2 C, and
+charge inhibit. The protected policy timer is active. This confirms the
+selected policy at the stop threshold. It does not qualify the 78 percent
+restart threshold or temperature limits.
+
+The third normal kernel 19 boot passes with camera 6 installed. All three
+packaged ID tests pass again after startup. Desktop, modem, protected
+audio, charging, and CPU services remain active. No system service fails.
+The final battery check reports 80 percent, Good health, 29.9 C, and
+charge inhibit. Camera and GNSS manual test modules remain removed.
+
+The next capture step needs a native GS101 CSI board node. The current
+Bluejay kernel Device Tree has no matching CSI node. The imported driver
+requires named register resources, bus clocks, a PMU link, and interrupts.
+Its power, system MMU, and S2MPU paths need a source audit before use.
+Sensor ID access uses I2C and does not test these capture paths. Keep
+manual capture separate from the normal sleep power baseline.

@@ -41,61 +41,64 @@ Check power again after each new driver becomes active.
 
 ## Camera and GNSS coverage work
 
-A local kernel 19 diagnostic image is built at
-`build/night/kernel19-test/boot.img`. Kernel, module, Device Tree, boot
-header, AVB, and hash checks pass. It has not been booted or flashed.
-The signed kernel 18 checkpoint stays installed. See
-[the test report](unattended-driver-review.md#local-kernel-19-test-image)
-for the required RAM boot preparation and remaining device tests.
+Signed kernel 19, camera 6, and GNSS 7 are installed. Normal kernel
+boots pass. Three normal boots are checked. All three packaged ID tests
+pass again after the third boot. The normal boot image uses the signed COPR kernel. Its full
+boot_a readback matches. Userdata and vendor boot were kept. The earlier
+local diagnostic image was not booted or flashed.
 
-Userdata now installs GNOME Camera from Fedora's `snapshot` package.
-The same app is installed on the phone. Sensor identification and capture
-remain open. See the [publication report](unattended-driver-review.md#signed-package-publication-and-camera-app)
-for the signed package builds and normal boot status.
+Userdata installs GNOME Camera from Fedora's `snapshot` package. It also
+installs the GTK desktop portal and the GStreamer and PipeWire libcamera
+backends. All these packages are installed on the phone. Camera starts in
+Wayland. Its portal reports no capture device. App startup does not prove
+capture. See the [publication report](unattended-driver-review.md#signed-package-publication-and-camera-app).
 
-The new source changes keep automatic startup disabled. They do not yet
-provide full camera or GPS support.
-
-| Driver | New work | Remaining device checks |
+| Driver | Completed work | Remaining checks |
 | --- | --- | --- |
-| Front IMX355 | Kernel 19 source accepts 24.576 MHz and defines the missing 1.8 V camera I/O supply. Four lanes give a 368.64 MHz link. The module and Device Tree compile. | The identification trial stops at regulator enable on kernel 18. Boot the new kernel, then check reset and clock pins, sensor ID, and raw capture. |
-| Rear IMX386 | The camera RPM source has the public sensor driver. It requires 24.576 MHz and a 774.144 MHz link. | Bluejay supplies, sensor ID, CSI link, and raw capture. |
-| Rear IMX363 | The camera RPM source has the public sensor driver. It reads the actual clock and does not change a shared PLL. | Its 24 MHz table does not match the current output or the stock 26 MHz requirement. Check the clock table, supplies, sensor ID, and raw capture. |
-| GS101 CSI | The camera RPM source has the native receiver and DMA path. All five camera package modules compile and link. New device probes require `allow_probe=1` and Bluejay. | Board links, power domain, voltage and clock control, DMA mappings, and capture. |
-| BCM47765 GNSS | A manual BBD synchronization test has CRC, framing, write, and timeout tests. Short device writes send 45 bytes. GPIO, supply, controller, and protection state are restored. | No synchronization reply arrives. Kernel 19 source fixes the measured 35-byte transfer fault by honoring polling mode. Test the signed kernel, then firmware startup, GPS service integration, and a satellite fix. |
+| Front IMX355 | Local and signed RPM ID checks return `0x0355`. A repeat passes after normal reboot. Both supplies report voltage ready. The 24.576 MHz clock, reset, and I2C access pass. Saved state is restored. | Sensor stream, CSI link, raw frame capture, and app integration. |
+| Rear IMX386 | Local and signed RPM sensor ID checks return `0x0386`. Supply voltage status, reset, 24.576 MHz clock, I2C, and state restoration pass. The sensor driver requires a 774.144 MHz link. | Sensor stream, CSI link, and raw capture. |
+| Rear IMX363 | Local and signed RPM sensor ID checks return `0x0363`. All five SLG51000 outputs report voltage ready. Reset, I2C, and state restoration pass. Shared PLL rates stay unchanged. | Its 24 MHz capture table does not match the current 24.576 MHz output or the stock 26 MHz requirement. Correct the clock table, then test CSI and capture. |
+| GS101 CSI | The camera RPM has the native receiver and DMA path. All five package modules compile and link. New probes require `allow_probe=1` and Bluejay. | Board links, power domain, voltage and clock control, DMA mappings, and capture. |
+| BCM47765 GNSS | Signed kernel 19 fixes polling selection above 32 bytes. Signed GNSS 7 sends all 45 startup bytes without a SPI transfer timeout. GPIO, supply, controller, and protection state is restored. | One hundred polls receive no startup reply. Implement firmware startup, useful payloads, Linux GNSS, GPS service integration, and a satellite fix. |
 
-The camera source imports stay in the COPR RPM. The kernel RPM owns
-IMX355. The builder has no duplicate driver source. The new camera
-modules are blacklisted and have no startup service or board overlay.
-These are build checks. No new camera sensor probe or capture has passed.
+The front camera first stopped at LDO15S enable on kernel 18. Kernel 19
+adds the stock 1.8 V camera I/O supply and keeps it off at boot. The next
+trial timed out on I2C even with valid supply status and arriving controller
+interrupts. Pull-ups alone did not fix it. The temporary controller needs
+native `USI_MODE_I2C` and `samsung,clkreq-on`. ID and cleanup checks then pass.
 
-The front identification trial found a missing Device Tree definition.
-S2MPG11 LDO15S has no regulator constraints on kernel 18. Linux refuses
-its enable request with EPERM. Kernel 19 source defines the stock 1.8 V
-supply and keeps it off at boot. The fragment applies to the signed
-kernel 18 Device Tree. The complete patched Device Tree also compiles.
-A new kernel boot is required to test this change.
+Camera release 6 puts all three manual ID checks in one RPM helper.
+It records the initial clock and I2C pin values. The module rejects missing or invalid
+saved values and restores state before it returns. The builder selects
+this release. Signed [COPR build 11620983](https://copr.fedorainfracloud.org/coprs/build/11620983)
+and all three packaged device tests pass. No sensor starts automatically. Capture is still open.
+Run the helper on the phone:
 
-The separate PMIC read test passes. It reads all seven factory voltage
-settings, limits, range bits, and bypass bits. All LDO outputs stay off.
-GPIO output returns to zero and direction returns to 63. No sensor ID
-or frame has passed. The manual front identification trial stays outside
-the RPM until supply, clock pins, and cleanup are checked.
+```sh
+python3 /usr/libexec/pixel6a/camera-test.py --sensor imx355
+python3 /usr/libexec/pixel6a/camera-test.py --sensor imx386
+python3 /usr/libexec/pixel6a/camera-test.py --sensor imx363
+```
 
-A diagnostic copy of the native SPI driver isolates the long transfer
-fault on the disabled GNSS controller. Interrupt mode leaves 34 bytes
-in the transmit FIFO and receives none. The existing polling path sends
-all 35 bytes. The driver had ignored its polling setting above 32 bytes.
-Kernel 19 source corrects that selection. Sixty-four regression cases
-pass. The old source fails. The exact correction passes a device repeat.
-Normal interrupt mode, DMA, and error IRQ handling stay available.
-No valid GNSS startup reply arrives. All test state is restored.
+The source and hardware settings stay in COPR. The builder has no duplicate
+camera source. New camera modules are blacklisted. Manual camera and GNSS
+tests remain separate from the sleep power baseline.
 
-The GNSS stock files are LHD, stock gpsd, and `SensorHub.patch`.
-Read-only inspection finds Android library and linker dependencies.
-Stock gpsd also needs sensor-service and RIL integration. Firmware
-extraction alone cannot provide GPS support. Keep proprietary files out
-of Git and COPR. Do not start a second SIT reader.
+The SPI correction passes 64 regression cases. The old source fails.
+The existing polling path completes the 35-byte diagnostic comparison.
+Normal interrupt mode, DMA, and error IRQ handling remain available.
+GNSS startup still receives no valid reply after the signed update. A
+separate native controller clock-request test gives the same result and
+restores state. This temporary change stays outside the RPM.
+
+Stock GNSS files are LHD, stock gpsd, and `SensorHub.patch`. Static inspection
+finds Android library and linker dependencies. Stock gpsd also needs sensor
+services and RIL integration. Extraction alone cannot provide GPS support.
+Keep proprietary files out of Git and COPR. Do not start a second SIT reader.
+
+A broad pin control debug scan caused a kernel 18 external abort. Do not
+repeat that scan. Use only the required controller after a power check.
+The current normal kernel 19 boots have no new internal kernel error.
 
 ## Current image test
 
