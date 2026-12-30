@@ -1048,3 +1048,77 @@ CPU guard, charging timer, GPS startup, slot confirmation, modem, and
 SSH are active. The standard Pictures path is available. GNSS startup
 and version reads pass after this reboot. Camera test modules are absent.
 The COPR source and result documentation are committed and pushed.
+
+## Camera graph publication and removal
+
+The driver published its media device before the sensor graph was
+complete. A camera monitor started at this point did not provide a ready
+viewfinder. Camera 16 now publishes the media device after the sensor
+links and subdevice nodes are ready.
+
+A second fault held the CSI module after a successful capture. The simple
+libcamera pipeline did not register camera removal. WirePlumber kept
+open references to the removed media and video nodes. Private libcamera
+0.7.2-3 adds the standard removal handler for GS101. The driver removes
+the media graph and RAW video node before sensor power-off. The packaged
+stream test allows up to three seconds for asynchronous monitor cleanup.
+
+The locally compiled pair passes the front, rear wide-angle, and rear
+main Camera app tests. Each sensor saves one JPEG and passes GStreamer
+decode and 20 RAW buffer checks. WirePlumber keeps PID 11357 across all
+three sessions. No monitor restart or stop is needed between tests.
+Module removal, supply and pin restoration, controller restoration,
+and all 56 saved CSI values pass. MMU and S2MPU fault status remain zero.
+All test images are deleted.
+
+The first local library copy retained development search paths. The
+image-processing worker then failed to start. The normal Meson install
+step removes these paths. The installed local library passes the tests.
+This test setup fault is separate from the two camera driver faults.
+
+COPR source commit `2c013a4` contains both fixes. Signed camera build
+[11621570](https://copr.fedorainfracloud.org/coprs/build/11621570) and
+private libcamera build
+[11621569](https://copr.fedorainfracloud.org/coprs/build/11621569) passed. Signature checks and installation passed. The signed repeat
+results below replace the earlier pending status.
+
+Automatic sensor power remains open. The manual PMIC module holds the
+selected sensor supplies for at most 30 seconds. Its temporary regulator
+provider has no enable or disable operation. Normal app startup needs a
+native SLG51000 supply provider and complete sensor and CSI power control.
+Keep factory voltages fixed. Check partial-failure cleanup, shared supply
+ownership, power-off after the last stream, and idle power before startup.
+No always-powered camera service is added.
+
+## Signed camera repeat and sensor lifetime fault
+
+Both camera 16 and private libcamera 0.7.2-3 COPR builds pass. Host and
+phone signature checks and RPM file checks pass. The signed front and
+wide-angle Camera app tests save and decode JPEGs. An initial combined
+test switches RAW format before PipeWire completes stream cleanup.
+A bounded stop wait corrects this test race.
+
+The next wide-angle repeat passes 20 RAW buffers but faults during
+sensor removal. The kernel reports a use-after-free in `subdev_close`.
+IMX386 sensor state is freed when its I2C client is removed. The camera
+monitor still has open subdevice files. A later close accesses the freed
+state. Camera 16 is not a completed cleanup checkpoint.
+
+The monitor stop also fails after this fault. Protection services stay
+active. A normal reboot restores both SSH paths. The new boot ID is
+`62a6fcdc-f77e-485f-b8d4-b44f376a728a`. No recovery timer is added.
+
+Camera 17 retains IMX363 and IMX386 state with a driver reference and a
+registered subdevice reference. Final control and state cleanup waits
+for both references. Kernel 20 adds the same fix for IMX355. It clears
+the V4L2 device-node pointer before the final release callback. That
+callback can free the sensor, so the core must not write the pointer
+again after the callback returns.
+
+All three sensor drivers compile. Tests of the actual callbacks pass
+both release orders, failed probe cleanup, and repeated registration.
+The V4L2 callback order test passes. Both patches apply to the exact
+package sources. COPR source commit `c9f57ec` is pushed. Kernel build
+[11621634](https://copr.fedorainfracloud.org/coprs/build/11621634) is in
+progress. Camera 17 will build after its development package is ready.
+Signed installation, boot, and repeat capture tests are still required.

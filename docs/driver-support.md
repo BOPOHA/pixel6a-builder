@@ -50,11 +50,11 @@ normal-user portal test, and the GNSS version test pass after reboot.
 
 | Driver | Completed work | Remaining checks |
 | --- | --- | --- |
-| Front IMX355 | Captures 20 full-size RAW10 color-bar buffers, three 640 by 480 RGB frames, and three GStreamer preview buffers per test. All 1920 Bayer sample checks pass. | Automatic sensor power and app discovery, exposure, image color, and sleep power. |
-| Rear wide-angle IMX386 | Captures 20 full-size RAW10 color-bar buffers and processed preview frames. All 1920 Bayer sample checks pass. | Automatic sensor power and app discovery, exposure, image color, and sleep power. |
+| Front IMX355 | Captures 20 full-size RAW10 color-bar buffers, three 640 by 480 RGB frames, and three GStreamer preview buffers per test. All 1920 Bayer sample checks pass. | Automatic sensor power, exposure, image color, and sleep power. |
+| Rear wide-angle IMX386 | Captures 20 full-size RAW10 color-bar buffers and processed preview frames. All 1920 Bayer sample checks pass. | Automatic sensor power, exposure, image color, and sleep power. |
 | Rear main IMX363 | Captures 20 full-size RAW10 scene buffers and processed preview frames. Size, nonempty data, sequence, and timestamp checks pass. | Built-in pattern has a frame-height mismatch. Qualify automatic power and app discovery, autofocus, image quality, and sleep power. |
 | GS101 CSI | Continuous capture, buffer boundaries, MMU and S2MPU fault checks pass. Tests restore all supplies, pins, controllers, and 56 saved context values. | Embedded metadata and permanent power control. |
-| Camera processing | Private libcamera adds GS101 support and software image processing. PipeWire and WirePlumber use the private libraries. The normal user receives GStreamer frames and the camera portal detects the temporary device. | Automatic graph discovery. Controlled Camera app JPEG capture passes after monitor restart. Software processing has no private calibration. |
+| Camera processing | Private libcamera adds GS101 support and software image processing. PipeWire and WirePlumber use the private libraries. The normal user receives GStreamer frames and the camera portal detects the temporary device. | Local complete-graph discovery and camera removal pass without a monitor restart. Signed camera 16 exposes a sensor lifetime fault. Kernel 20 and camera 17 need device tests. Software processing has no private calibration. |
 | BCM47765 GNSS | BBD decoding now keeps frame state across SSI reads and processes ACK and version frames. CRC-valid replies identify ASIC `0x4776a00c` and ROM `0x063c3b05`. Repeated startup tests restore all hardware state. | Firmware loading, Linux GNSS interface, GPS service integration, and a satellite fix. No position test has passed. |
 
 GNOME Camera, the GTK desktop portal, and Fedora GStreamer and PipeWire
@@ -62,9 +62,12 @@ libcamera backends are installed. Camera power remains manual. The
 bounded session stops after at most 30 seconds. No sensor starts at boot.
 The main sensor pattern stays disabled. No fault check is bypassed.
 
-All three sensors also pass Camera app JPEG capture and decode in bounded
-sessions. The test restarts WirePlumber after graph creation and stops
-it before module removal. Automatic power and discovery remain open.
+All three sensors pass Camera app JPEG capture and decode in bounded
+sessions. Local camera 16 and private libcamera 0.7.2-3 pass graph discovery
+and removal with one WirePlumber process. A signed camera 16 repeat
+then fails during sensor removal. Kernel 20 and camera 17 retain sensor
+state until the last subdevice file closes. Their builds and device
+tests are pending. Automatic sensor power remains open.
 
 Run the packaged tests after protected startup:
 
