@@ -100,7 +100,7 @@ matched power measurement.
 
 ## Native front-camera startup
 
-Camera 21, runtime 43, and private libcamera 0.7.2-5 provide normal
+Camera 23, runtime 45, and private libcamera 0.7.2-5 provide normal
 front-camera startup on signed kernel 20. The runtime RPM requires the
 camera package. It enables `pixel6a-camera-setup.service`. The service
 waits for protected CPU, battery, audio, and camera GPIO setup.
@@ -125,19 +125,22 @@ Four faults were found and corrected:
   Runtime now requires battery setup and wants the timer. It still checks
   that all protection services are active before it loads any module.
 
-The front image needs a 90-degree counterclockwise turn. Camera 21 sets
-front location and rotation metadata in both front stream overlays.
-The sensor exposes read-only V4L2 controls. Libcamera and PipeWire send
-this metadata to camera applications. The compiled device tree and live
-controls report the expected values. A PipeWire stream sends
-`image-orientation=rotate-270`. A new Camera app JPEG contains EXIF
-orientation 8. Both specify the 90-degree counterclockwise correction.
-Physical orientation confirmation is pending for preview and saved photos.
+Camera 23 and runtime 45 use the confirmed upright front-camera setting.
+Both front stream overlays set sensor rotation to 270 degrees. The
+native sensor exposes it as a read-only V4L2 control. The user confirms
+that the front preview is upright with this setting. Host and phone
+signature checks pass. Camera 23 and runtime 45 are installed. Normal
+reboot starts the camera automatically with this setting. A PipeWire
+stream sends `image-orientation=rotate-90`. A new JPEG has EXIF orientation
+6. Photo capture and decode pass. WirePlumber has no restart. Sensor
+supplies are off after the test.
 
 The user confirms live preview, app reopen, photo capture, video capture,
-and QR scanning. Ten local photo sessions and ten further signed photo sessions pass with
-one WirePlumber process and no restart. The signed tests run after normal
-reboot. Supplies are off after every session. The actual
+and QR scanning. Camera 21 and runtime 43 passed ten local photo sessions
+and ten further signed photo sessions with one WirePlumber process and
+no restart. Those
+signed tests ran after normal reboot. Supplies were off after every
+session. Camera 23 changes only the front rotation metadata. The actual
 supply code passes 39 order and failure cases. Seven detach cases, thirteen
 CSI shutdown cases, and eight runtime startup cases pass. The exact camera
 source compiles with `W=1` and passes its package checks. The runtime RPM
@@ -150,13 +153,13 @@ active and no system service has failed.
 
 Signed COPR builds are libcamera
 [11622323](https://copr.fedorainfracloud.org/coprs/build/11622323), camera
-[11622346](https://copr.fedorainfracloud.org/coprs/build/11622346), and runtime
-[11622347](https://copr.fedorainfracloud.org/coprs/build/11622347).
+[11622414](https://copr.fedorainfracloud.org/coprs/build/11622414), and runtime
+[11622415](https://copr.fedorainfracloud.org/coprs/build/11622415).
 Host and phone signature checks pass. All three RPMs are installed.
 Temporary library and systemd debug settings are removed. The camera
 service is enabled and active. Normal reboot starts the camera without
 a manual command. All protection services are active. No system service
-has failed. A fresh userdata build requires runtime 43 and receives
+has failed. A fresh userdata build requires runtime 45 and receives
 the camera and library through its dependencies.
 
 Stop automatic startup before a bounded manual test:
