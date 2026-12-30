@@ -61,17 +61,17 @@ restart. Hardware restoration and GNSS startup pass after capture.
 
 | Driver | Completed work | Remaining checks |
 | --- | --- | --- |
-| Front IMX355 | Signed manual capture passes. Local native startup passes RAW, RGB, GStreamer, and repeated photo checks. The user confirms live preview, app reopen, photos, video, and QR scanning. Supplies turn off after each stream. | Signed startup and normal boot checks, exposure, image color, and sleep power. |
+| Front IMX355 | Native startup, app capture, and idle power pass. The user confirms upright live preview, app reopen, photos, video, and QR scanning. | Exposure, image color, and sleep power. |
 | Rear wide-angle IMX386 | Captures 20 full-size RAW10 color-bar buffers and processed preview frames. All 1920 Bayer sample checks pass. | Automatic sensor power, exposure, image color, and sleep power. |
-| Rear main IMX363 | Captures 20 full-size RAW10 scene buffers and processed preview frames. Size, nonempty data, sequence, and timestamp checks pass. | Built-in pattern has a frame-height mismatch. Qualify automatic power, autofocus, image quality, and sleep power. |
+| Rear main IMX363 | Native startup passes 20 full-size RAW10 scene buffers, RGB, GStreamer, and Camera app JPEG capture. Front/main app switching passes with checked power handoff. | Physical orientation, autofocus, image quality, and sleep power. The built-in pattern has a frame-height mismatch. |
 | GS101 CSI | Continuous capture, buffer boundaries, MMU and S2MPU fault checks pass. Tests restore all supplies, pins, controllers, and 56 saved context values. | Embedded metadata and permanent power control. |
-| Camera processing | Private libcamera adds GS101 support and software image processing. PipeWire and WirePlumber use the private libraries. The normal user receives GStreamer frames and the camera portal detects the temporary device. | Signed kernel 20 and camera 17 pass complete-graph discovery, JPEG capture, and repeated removal without a monitor restart. Front native power and normal startup pass with camera 21. Rear native power remains open. Software processing has no private calibration. |
+| Camera processing | Private libcamera provides GS101 software image processing. PipeWire exposes front and main cameras. App JPEG capture, decode, and repeated switching pass. | Wide-angle native startup and image tuning. Software processing has no private calibration. |
 | BCM47765 GNSS | BBD decoding now keeps frame state across SSI reads and processes ACK and version frames. CRC-valid replies identify ASIC `0x4776a00c` and ROM `0x063c3b05`. Repeated startup tests restore all hardware state. | Firmware loading, Linux GNSS interface, GPS service integration, and a satellite fix. No position test has passed. |
 
 GNOME Camera, the GTK desktop portal, and Fedora GStreamer and PipeWire
-libcamera backends are installed. Rear camera power remains manual. The
-bounded session stops after at most 30 seconds. No sensor starts at boot.
-The main sensor pattern stays disabled. No fault check is bypassed.
+libcamera backends are installed. Front and main cameras use native startup.
+Wide-angle camera power remains manual. A bounded manual session stops
+after at most 30 seconds. The main sensor pattern stays disabled.
 
 Signed camera 16 exposed a sensor lifetime fault during removal.
 Kernel 20 and camera 17 retain sensor state until the last subdevice
@@ -98,7 +98,55 @@ manual tests separate from the normal sleep baseline. The CSI test
 restores its initial active domain state; that state still needs a
 matched power measurement.
 
-## Native front-camera startup
+## Native front and main camera startup
+
+Camera 24 and runtime 46 register front IMX355 and rear main IMX363 in one
+media graph. Each native sensor driver controls reset, clock, and supplies.
+Shared PMIC control permits one powered sensor at a time. Supplies turn
+off between captures. The service saves both pin states and checks complete
+hardware restoration on stop. The front rotation stays at 270 degrees.
+
+The main sensor passes 20 RAW10 buffers, three processed RGB frames,
+three GStreamer buffers, and Camera app JPEG capture and decode. The
+combined graph passes repeated RGB capture and JPEG tests from both
+sensors. Four switches in one Camera app session pass. CSI link and
+native power owner match each active sensor. WirePlumber has no restart.
+
+Four faults were corrected:
+
+- Main clock-start errors were lost. The driver now returns the error
+  and restores reset and supplies.
+- The combined overlay added the CSI ports node twice. It now uses one
+  fragment with two sensor endpoints.
+- The startup helper forced CSI link 4. It now uses automatic link
+  selection for front link 4 and main link 0.
+- The front driver kept supplies on for one second after stream stop.
+  An immediate main-camera start returned `EBUSY`. CSI now completes
+  sensor runtime suspend before stream stop returns.
+
+Source tests pass 144 supply order and failure cases, six main sensor
+power cases, six CSI power handoff cases, and fifteen graph removal cases.
+The exact RPM source compiles for ARM64 with `W=1`. Runtime startup tests
+and the full local runtime RPM build pass.
+
+COPR builds are camera
+[11622598](https://copr.fedorainfracloud.org/coprs/build/11622598) and runtime
+[11622599](https://copr.fedorainfracloud.org/coprs/build/11622599).
+Host and phone signature checks pass. Both signed RPMs are installed.
+Normal reboot starts both sensors automatically on kernel 20. The camera
+service is enabled and active. Three app JPEG captures and decodes and
+four further front/main switches pass on this boot. Sensor supplies turn
+off after each test. WirePlumber has no restart. Package file verification,
+kernel image verification, and protection checks pass. No system service
+has failed. A fresh userdata build requires runtime 46.
+
+Main orientation still needs a physical check. Native wide-angle power,
+autofocus, image tuning, and camera sleep power remain open. The Camera
+app did not always select the sensor in its saved setting during tests.
+Its switch button passes repeated selection tests. No proprietary firmware
+or calibration data is included.
+
+## Native front-camera startup checkpoint
 
 Camera 23, runtime 45, and private libcamera 0.7.2-5 provide normal
 front-camera startup on signed kernel 20. The runtime RPM requires the
