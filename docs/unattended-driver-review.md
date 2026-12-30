@@ -1122,3 +1122,24 @@ package sources. COPR source commit `c9f57ec` is pushed. Kernel build
 [11621634](https://copr.fedorainfracloud.org/coprs/build/11621634) is in
 progress. Camera 17 will build after its development package is ready.
 Signed installation, boot, and repeat capture tests are still required.
+
+## Signed lifetime fix ready for the device test
+
+Kernel 20 build
+[11621634](https://copr.fedorainfracloud.org/coprs/build/11621634) and
+camera 17 build
+[11621635](https://copr.fedorainfracloud.org/coprs/build/11621635) pass.
+Host and phone RPM signature checks pass. Both packages are installed.
+Kernel image and module file verification passes. Only the generated
+module index files differ after depmod. Camera and private libcamera
+file verification passes. All four protection and SSH services are active.
+
+The standard `make boot` command builds kernel 20. Header version 4,
+OS version 17.0.0, patch level 2026-12, legacy LZ4, PARTLABEL=userdata,
+and AVB checks pass. The previous boot image is saved.
+
+The phone still runs kernel 19 from boot_a. Kernel 20 is not yet a
+verified boot checkpoint. The next step needs manual Fastboot entry,
+then a RAM boot and repeated capture and removal tests for all three
+sensors. Keep userdata and vendor boot. Do not claim the lifetime fix
+is qualified until these tests pass.
