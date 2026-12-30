@@ -1143,3 +1143,32 @@ verified boot checkpoint. The next step needs manual Fastboot entry,
 then a RAM boot and repeated capture and removal tests for all three
 sensors. Keep userdata and vendor boot. Do not claim the lifetime fix
 is qualified until these tests pass.
+
+## Kernel 20 RAM boot and repeated camera tests
+
+The running kernel matches the installed kernel 20 image. RAM boot ID is
+`301caff3-d35d-4128-b14a-81fb8582cc71`. Phosh, Wi-Fi routing, modem,
+GNSS startup, audio, and protection services pass. No system job remains.
+Bluetooth startup took about 42 seconds before the desktop started.
+
+Each of IMX355, IMX386, and IMX363 passes two Camera app sessions.
+The six JPEG files pass GStreamer decode and are removed. All 120 RAW
+buffers pass sequence, timestamp, size, and memory guard checks.
+Front and wide-angle pattern samples pass. Main scene capture remains
+an image-quality check for the owner.
+
+One WirePlumber process, PID 2180, serves all six sessions. Its restart
+count stays zero. Camera and CSI module removal and supply, pin,
+controller, and all 56 CSI state restoration checks pass. No camera
+node remains. MMU and S2MPU fault status stay zero. No kernel fault or
+failed system service is found. GNSS startup and version checks pass
+again and restore GPIO and supply state.
+
+The first final-check command used an incorrect helper file name.
+The capture tests had all completed. Running the same final-check source
+through SSH completes the node-removal and GNSS checks. This is a test
+command error and does not require another capture run.
+
+Kernel 20 boot_a installation and normal boot verification are next.
+The builder now selects kernel 20 and camera 17 for future images.
+Automatic camera power, focus, image tuning, and sleep power stay open.
