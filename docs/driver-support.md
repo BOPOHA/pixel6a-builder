@@ -4,6 +4,47 @@ See the [unattended review](unattended-driver-review.md) for the
 30 December 2026 device tests, RTC and GNSS fixes, and remaining work.
 The image checkpoints below keep their original package versions.
 
+## Ten-minute sleep power checkpoint
+
+On 30 December 2026, signed kernel 20, camera 25, runtime 47, and RTC 4
+pass a 599.626-second USB-free suspend-to-idle cycle. Both logind notices
+pass. The RTC alarm event and IRQ each increase once. The boot ID stays
+unchanged. The alarm is cancelled and empty after the test. The temporary
+test timer is removed.
+
+| Measurement | Result |
+| --- | --- |
+| Battery charge | 81% before, 80% after |
+| Charge-counter loss | 44000 microampere-hours |
+| Mean voltage | 4.029 V |
+| Coarse average current | 264.2 mA |
+| Coarse average power | 1.064 W |
+| Temperature | 31.3 C before, 28.6 C after |
+| CLOCK_MONOTONIC change | 1.671 seconds |
+| Timekeeping suspended | 597.954 seconds |
+| ARM timer IRQ change | 1637, or 2.73 per second over the cycle |
+
+The current estimate includes preparation and resume. This is one gauge
+sample. It does not give a controlled comparison or prove deep hardware
+sleep. Power remains high. The earlier five-minute sample gave 1.08 W;
+the earlier clean WFI RAM test gave 0.89 W over 45 minutes. Package versions,
+temperature, and test duration differ between these samples.
+
+Accepted PSCI sleep counters stay at zero. The failed-entry storm does not
+return. No checked kernel, Wi-Fi, UFS, PHY, modem, PCIe transport, or camera
+fault is found. Three Wi-Fi endpoint notices report a missing
+`sarconfig.info` file after resume. Keep this notice in the Wi-Fi work list.
+It is separate from modem transport errors.
+
+Both native camera sensors are idle before and after sleep. CSI runtime
+state is suspended after resume. The graph stays registered. Protection
+services and Wi-Fi SSH pass. CPU guard and WirePlumber have no restart.
+Package and kernel verification pass. No system service has failed.
+
+Next, audit retained device power and the GS101 PSCI entry prerequisites.
+Keep the tested protection, Wi-Fi D0, and modem settings. Test each safe
+candidate in a matched ten-minute pair. Keep automatic suspend disabled.
+
 ## Latest signed-package tests
 
 On 30 December 2026, signed kernel 18, RTC 4, MFC 3, GStreamer 4, and

@@ -71,7 +71,7 @@ Wait for Phosh. First boot can restart during SELinux relabeling.
 
 See [driver checks](docs/driver-support.md) for device test results.
 System sleep and Power wake work with the tested settings. Sleep power
-still needs repair. One five-minute USB-free sample gives about 1.08 W.
+still needs repair. One ten-minute USB-free sample gives about 1.06 W.
 This is a coarse whole-cycle estimate. Automatic suspend remains disabled.
 Partial driver support can affect this result. See the driver document for
 the remaining power and wake checks.
