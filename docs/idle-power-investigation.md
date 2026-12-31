@@ -345,3 +345,60 @@ The first normal-boot RTC test passes in 30.038 seconds. Timekeeping
 is suspended for 28.319 seconds. Each CPU records two accepted sleep
 entries. The alarm is cleared, and Wi-Fi returns. USB is connected, so
 this test does not measure power. Longer repeats are in progress. The CPU power saving has not been measured.
+
+## Checked GDC power control
+
+The new `pixel6a-power` RPM provides a genpd driver for the unused GDC
+domain. It uses the complete public Google save, secure-state, power,
+and restore sequence. It claims the three TOP clocks and both register
+regions. Each status wait has a 20 ms limit. It rejects an existing
+native GDC consumer. The module starts with an active reference and
+performs no power-off before the checked runtime request.
+
+Six controlled cycles restore all 43 context registers. Front and main
+cameras each capture three buffers while GDC is off. The ten-minute RTC
+cycle passes in 599.723 seconds. Timekeeping is suspended for 597.980
+seconds. GDC is off after wake, and all context checks pass. The genpd
+resume path powers it on once, then turns it off again. The first test
+rejected that expected count change. The RTC and hardware checks pass.
+
+Runtime 49 owns `pixel6a-power-setup.service`. It checks the installed
+kernel, driver RPM, loaded module build note, and protection services
+before it releases the unused reference. It restores a failed release.
+An already-off domain needs no second request. Driver code and startup
+policy stay in their RPMs. New userdata builds require runtime 49.
+
+The signed driver build is
+[11624209](https://copr.fedorainfracloud.org/coprs/build/11624209).
+The runtime build is
+[11624232](https://copr.fedorainfracloud.org/coprs/build/11624232).
+Signed installation and normal startup pass. The service loads the
+signed driver, verifies its build note, and leaves GDC off. A further
+30.297-second RTC cycle passes with context restoration and GDC off
+after wake. Both native cameras capture three buffers without a GDC
+power transition. The signed-startup ten-minute repeat passes in
+599.896 seconds, with timekeeping suspended for 598.469 seconds.
+GDC is off after wake and its context matches. No service fails.
+USB remains connected.
+These tests give no battery power result.
+
+The next power steps are a matched USB-free CPU/GDC measurement, checked
+WLAN I/A resources and L1 substates, complete last-core cluster control,
+and a clock-consumer audit. Keep `SuspendState=freeze`, protection,
+modem registration, Wi-Fi D0 retention, and automatic suspend disabled.
+
+## WLAN I/A source candidate
+
+The active WLAN controller reports I/A missing, L0, and zero L1-enable
+counts. Its capability offsets match the owned controller sequence.
+Current link setup hides RC L1 support when the switch is off. This does
+not prove that the physical controller lacks L1 support.
+
+A local source candidate adds the public HSI2 I/A range at 0x14500000,
+size 0x1000, and three GEN4A clocks with IDs 7, 8, and 30. The full
+Bluejay Device Tree compiles. Resource names, clock IDs, and clock
+counts pass. The candidate keeps the switch off and changes no modem
+node. It is not installed or published. Keep it separate until a RAM
+trial passes controlled WLAN link setup, firmware download, radio-off,
+RTC resume, and recovery. Do not change a bound platform resource or
+force ASPM from userspace.

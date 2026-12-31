@@ -6,16 +6,40 @@ The image checkpoints below keep their original package versions.
 
 ## Persistent sleep fixes, 31 December 2026
 
-Signed kernel 21, Wi-Fi 11, and runtime 48 are installed. Normal boot
-passes with the installed-image check and confirmed slot a. Phosh,
+Signed kernel 21, Wi-Fi 11, runtime 49, and power driver 1 are installed.
+Normal boot passes the installed-image check and confirms slot a. Phosh,
 modem registration, Wi-Fi, camera setup, audio setup, and protection
-services pass. No system service fails. The temporary RAM kernel guard
-is replaced with the packaged installed-image check.
+services pass. No system service fails. The packaged kernel guard is
+active. There is no temporary RAM-image guard.
 
-The first normal-boot RTC test passes in 30.038 seconds. Each of the
-eight CPUs records two accepted sleep entries. The alarm is cleared,
-and Wi-Fi returns. USB is connected, so power saving remains unmeasured.
-Longer RTC repeats are in progress. Future images require these versions.
+The normal-boot CPU tests pass in 30.038 and 119.534 seconds. Every CPU
+records accepted sleep entries. The GDC driver passes six controlled
+cycles and both native camera captures while GDC is off. A ten-minute
+RTC cycle passes in 599.723 seconds, with timekeeping suspended for
+597.980 seconds. The genpd resume path restores GDC once, then turns it
+off again. The first test rejected that expected counter change. Its RTC
+and context checks pass.
+
+Runtime 49 starts the signed GDC module after protected hardware setup.
+GDC is off after normal boot. A further 30.297-second RTC cycle passes
+with this persistent setup. GDC context restoration passes after wake.
+Front and main cameras each capture three buffers without a GDC power
+transition. GNSS startup and chip-version reads, three GPU shader checks,
+and Bluetooth controller power pass. The NFC kernel tool finds nfc0 off.
+No tag test is run.
+
+A further signed-startup ten-minute cycle passes in 599.896 seconds.
+Timekeeping is suspended for 598.469 seconds. The RTC alarm is cleared,
+Wi-Fi returns, GDC context matches, and GDC is off. No service fails.
+`make build` produces the new 3 GiB userdata image with runtime 49 and
+power driver 1. The filesystem check and startup presets pass. The
+userdata kernel matches boot.img. No userdata or vendor image is flashed.
+
+USB is connected for the new CPU and GDC tests. These results do not
+measure battery power. New userdata builds require runtime 49. The
+remaining power steps are a matched USB-free measurement, WLAN I/A and
+L1-substate qualification, complete cluster power control, and a clock
+consumer audit. Keep automatic suspend disabled.
 
 ## Matched sleep power tests, 31 December 2026
 
