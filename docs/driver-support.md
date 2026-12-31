@@ -24,8 +24,9 @@ fault occurs. The modem stays registered. Its L1 policy stays disabled
 and its L1 sequence counts stay zero. Both native cameras then capture
 three buffers. Sensor supplies return to idle. No photo file is saved.
 
-USB stays connected for these functional tests. Measured power saving,
-the signed kernel DT update, and automatic L1 startup remain unqualified.
+USB stays connected for these functional tests. The later USB-free pair
+measures the power saving. Normal signed boot and automatic L1 startup
+remain unqualified.
 The temporary kernel guard retains the original signed image check.
 Raw test records stay in the ignored build tree.
 
@@ -2262,4 +2263,9 @@ It checks I/A resources, clock names and IDs, the HSI2 provider, the running
 kernel, and one pcie_aspm=off boot option. Missing prerequisites keep L1
 off. Kernel 22 and Wi-Fi 12 are required. Five startup tests and all
 existing runtime tests pass. The builder adds the tested boot option.
-Signed runtime build and normal signed startup remain pending.
+Signed runtime build [11633313](https://copr.fedorainfracloud.org/coprs/build/11633313)
+passes. Host and device signatures pass. Kernel 22 and runtime 54 are
+installed. The packaged helper, exact RAM image check, five domain
+contexts, protection services, and modem policy pass. Normal signed
+boot and automatic startup remain pending. Fresh userdata is building
+through standard make build with kernel 22 and runtime 54.

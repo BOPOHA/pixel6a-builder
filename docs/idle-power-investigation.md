@@ -1,9 +1,11 @@
 # Idle power investigation
 
-Updated on 31 December 2026. The latest USB-free pair uses signed
-kernel 21, Wi-Fi 11, camera 25, runtime 53, power 5, and RTC 4. Both
+Updated on 31 December 2026. The latest USB-free pair uses the exact
+WLAN I/A RAM image, signed Wi-Fi 12, camera 25, runtime 53, power 5,
+and RTC 4. WLAN L1 on uses 0.486 W. L1 off uses 0.772 W. Both
 ten-minute tests pass. All five unused domains restore context and return
-to off. The older measurements below keep their original package versions.
+to off. See the WLAN L1 power pair below. The older measurements keep
+their original package versions.
 
 ## Signed TNR startup, 31 December 2026
 
@@ -89,8 +91,9 @@ The modem L1 policy stays disabled and its L1 sequence counts stay zero.
 RTC tests pass with Wi-Fi on and off. Both alarms clear and Wi-Fi returns.
 All five domain contexts and hardware fault checks pass. Both native
 cameras then capture three buffers. Sensor supplies return to idle.
-These USB-connected tests confirm function. Measured power saving
-and automatic L1 startup remain unqualified.
+These USB-connected tests confirm function. The later USB-free pair
+measures the power saving. Normal signed boot and automatic L1 startup
+remain unqualified.
 
 A separate source check finds the PDP VRA gate mapped to the PDP BUS
 register. The public VRA register is 0x20f4. A private one-line fix passes
@@ -697,4 +700,9 @@ It checks I/A resources, clock names and IDs, the HSI2 provider, the running
 kernel, and one pcie_aspm=off boot option. Missing prerequisites keep L1
 off. Kernel 22 and Wi-Fi 12 are required. Five startup tests and all
 existing runtime tests pass. The builder adds the tested boot option.
-Signed runtime build and normal signed startup remain pending.
+Signed runtime build [11633313](https://copr.fedorainfracloud.org/coprs/build/11633313)
+passes. Host and device signatures pass. Kernel 22 and runtime 54 are
+installed. The packaged helper, exact RAM image check, five domain
+contexts, protection services, and modem policy pass. Normal signed
+boot and automatic startup remain pending. Fresh userdata is building
+through standard make build with kernel 22 and runtime 54.
