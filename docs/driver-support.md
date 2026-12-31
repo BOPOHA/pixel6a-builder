@@ -6,44 +6,49 @@ The image checkpoints below keep their original package versions.
 
 ## Persistent sleep fixes, 31 December 2026
 
-Signed kernel 21, Wi-Fi 11, runtime 50, and power driver 2 pass normal
-boot. The installed-image check confirms slot a. Phosh, modem registration,
-Wi-Fi, cameras, audio, and protection services pass. No system service
-fails. The packaged kernel guard is active.
+Signed kernel 21, Wi-Fi 11, runtime 51, and power driver 3 pass normal
+boot. Slot a and the installed kernel match pass. Phosh, modem registration,
+Wi-Fi, cameras, audio, and protection services are active. No system
+service fails. The packaged kernel guard remains active.
 
-The CPU tests pass after 30.038 and 119.534 seconds. Every CPU records
-accepted sleep entries. GDC passes six controlled cycles and front/main
-capture while off. Protected signed startup and a ten-minute RTC repeat
-pass. The cycle lasts 599.896 seconds. Timekeeping is suspended for
-598.469 seconds. GDC context matches, and GDC is off after wake.
+GDC, MCSC, and BO use complete public context tables with 43, 50, and 17
+saved registers. Each domain passes six controlled power cycles and both
+native camera captures while off. Shared callbacks pass 33 local
+error-path cases. Runtime passes 17 startup and rollback cases. One
+protected startup service verifies all modules before power changes. A
+later failure attempts every earlier changed domain restoration. No
+resident process is needed.
 
-MCSC passes six controlled cycles on this kernel. Both cameras capture
-three buffers while MCSC is off. All 50 saved registers restore. A
-30.066-second RTC cycle passes with GDC and MCSC off. Timekeeping is
-suspended for 28.706 seconds. The alarm is cleared, Wi-Fi returns, and
-no system service fails.
+Signed power 3 and runtime 51 builds are
+[11624426](https://copr.fedorainfracloud.org/coprs/build/11624426) and
+[11624434](https://copr.fedorainfracloud.org/coprs/build/11624434).
+All three domains are off after normal boot. The following RTC repeats pass:
 
-Power 2 shares the checked callbacks between both providers. Runtime 50
-uses one protected startup service. It verifies both modules before power
-changes. A later failure restores earlier changed domains. Signed builds
-11624310 and 11624311 pass. Both domains are off after normal boot.
-Thirty-second and Wi-Fi-off two-minute RTC repeats pass. The ten-minute
-repeat is in progress. New userdata requires runtime 50.
+| Wi-Fi | Requested time | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- |
+| On | 30 seconds | 29.533 seconds | 27.871 seconds |
+| Off | 120 seconds | 119.635 seconds | 118.308 seconds |
+| On | 600 seconds | 599.519 seconds | 598.155 seconds |
+
+The ten-minute repeat records two accepted sleep entries on every CPU.
+The timer IRQ change is 996, or 1.66 per second over the cycle. No checked
+kernel, Wi-Fi, UFS, or PHY fault occurs. Each domain restores its full
+context and returns to off. The alarm is cleared, Wi-Fi returns, and no
+service fails.
+
+Both native cameras capture three buffers after the final repeat. No extra domain transition occurs
+during capture. GNSS chip-version reads and three GPU shader checks pass.
 
 The standard `make build` produces a checked 3 GiB userdata image with
-runtime 50 and power 2. Its filesystem, startup presets, and package
+runtime 51 and power 3. Its filesystem, startup presets, and package
 versions pass. Its kernel matches boot.img. All three images belong to
 the invoking host user. `make build` then skips the existing files.
 No userdata or vendor image is flashed during these driver tests.
 
-GNSS startup and chip-version reads, three GPU shader checks, and Bluetooth
-controller power pass on the GDC checkpoint. The NFC kernel tool finds
-nfc0 off. No tag test is run.
-
-USB stays connected for the new CPU and domain tests. These tests do not
-measure battery power. Next, measure the combined changes with USB off.
-Then qualify WLAN I/A and L1 substates, cluster power control, and unused
-clock cleanup. Keep automatic suspend disabled.
+USB stays connected for the new CPU and domain tests. They do not measure
+battery power. Next, measure matched USB-free power with these combined
+changes. Then qualify WLAN I/A, L1 substates, cluster power control, and
+further unused domains. Keep automatic suspend disabled.
 
 ## Matched sleep power tests, 31 December 2026
 

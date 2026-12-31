@@ -2,8 +2,9 @@
 
 Updated on 31 December 2026. The power pair uses signed kernel 20,
 Wi-Fi 10, camera 25, runtime 47, and RTC 4. Kernel 21, Wi-Fi 11, and
-runtime 50 are built from the main COPR source. Normal boot and short RTC
-checks pass with signed power 2. The ten-minute repeat is in progress.
+runtime 51 are built from the main COPR source. Signed power 3 passes
+normal boot and thirty-second, Wi-Fi-off two-minute, and ten-minute RTC
+repeats. All three unused domains restore context and return to off.
 
 ## Current results
 
@@ -13,9 +14,16 @@ checks pass with signed power 2. The ten-minute repeat is in progress.
 | Wi-Fi-on sleep entry | Scan preparation and bounded wake-lock expiry pass. Signed startup and a ten-minute RTC repeat pass. | Repeat matched USB-free power tests. |
 | Sleep power | The earlier kernel 20 pair gives 192.0 mA / 0.778 W with Wi-Fi off and 276.0 mA / 1.108 W with Wi-Fi on. | Measure the CPU and local-domain fixes separately. |
 | CPU deep idle | Signed kernel 21 prepares each CPU for freeze. All eight CPUs record accepted sleep entries. Normal boot and RTC repeats pass. | Measure savings and qualify the separate last-core cluster sequence. |
-| Unused GDC | Signed power 1 and runtime 49 keep GDC off after protected startup. Cameras and a ten-minute RTC repeat pass. | Measure USB-free savings. |
-| Unused MCSC | Six controlled cycles, both native cameras, and RTC wake pass with both domains off. All 50 saved registers restore. Signed power 2 and runtime 50 startup pass. | Complete the long repeat and measure USB-free savings. |
+| Unused GDC | Signed power 3 and runtime 51 keep GDC off after protected startup. Both cameras and RTC repeats pass. | Measure USB-free savings. |
+| Unused MCSC | Six controlled cycles, both native cameras, signed startup, and RTC repeats pass. All 50 saved registers restore. | Measure USB-free savings. |
+| Unused BO | Six controlled cycles, both native cameras, signed startup, and RTC repeats pass. All 17 saved registers restore. | Measure USB-free savings. |
 | WLAN I/A | The public resource and three clocks are checked. The complete candidate Bluejay DT compiles. | RAM-boot the candidate and qualify L1 substates. No live PCIe setting is changed. |
+
+The current ten-minute repeat lasts 599.519 seconds. Timekeeping is
+suspended for 598.155 seconds. Every CPU records two accepted sleep
+entries. The timer IRQ change is 996, or 1.66 per second over the cycle.
+No checked kernel, Wi-Fi, UFS, or PHY fault occurs. All three domains
+restore context and return to off. Both native cameras capture after wake.
 
 The new CPU and domain tests keep USB connected. Battery current during
 these checks is not a sleep-power result. The earlier USB-free pair below
@@ -327,10 +335,35 @@ SSH traffic during the interval. Verify both sleep notices, the same
 boot, RTC IRQ and event changes, and no early wake. Clear the alarm after
 resume. Allow the extra 60-second recovery wait before a manual restart.
 
+## Further local-domain source review
+
+The public Google GS101 PMUCAL revision is
+`204078758737776959ecc85c527a00fd2cabb62f`. The parent links and secure-state
+addresses come from Google device-tree tag `android-16.0.0_r0.9`.
+Counts below exclude diagnostic read entries.
+
+| Domain | Saved registers | Google parent | Further requirements |
+| --- | --- | --- | --- |
+| G3AA | 21 | None | The local complete-table candidate passes eleven callback cases and builds for kernel 21. Audit native consumers before device tests. |
+| TNR | 53 | None | Keep both conditional QCH writes and their CHIPID check. |
+| TPU | 36 | None | Keep conditional context selection and the PLL wait. |
+| IPP | 54 | PDP | Add the parent link before qualification. |
+| DNS | 34 | ITP | Add the parent link before qualification. |
+| ITP | 17 | None | Audit its DNS child and camera consumers. |
+| PDP | 40 | None | Audit its IPP child and camera consumers. |
+
+A short save table does not prove that a domain is safe to turn off.
+Each provider must claim its clocks and register regions. It must keep
+complete context, secure-state operations, parent links, and bounded
+status checks. It must reject an active native consumer. Qualify one
+domain at a time with both cameras and RTC wake. Keep display, GPU,
+storage, modem, USB, AOC, and shared fabric domains under their active
+drivers. No new domain in this table is changed on the phone.
+
 ## Fix order
 
-1. Keep the signed CPU, Wi-Fi, GDC, and MCSC fixes. Normal startup passes.
-   Complete the signed-domain RTC repeats and fresh image checks.
+1. Keep the signed CPU, Wi-Fi, GDC, MCSC, and BO fixes. Normal startup,
+   RTC repeats, and fresh image checks pass.
 2. Measure the combined changes in a matched USB-free power test.
 3. Qualify WLAN I/A resources and PCIe low-power states in a RAM image.
 4. Qualify last-core cluster selection and firmware hints separately.
