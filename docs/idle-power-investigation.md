@@ -1,8 +1,8 @@
 # Idle power investigation
 
 Updated on 31 December 2026. The latest USB-free pair uses signed
-kernel 21, Wi-Fi 11, camera 25, runtime 51, power 3, and RTC 4. Both
-ten-minute tests pass. All three unused domains restore context and return
+kernel 21, Wi-Fi 11, camera 25, runtime 53, power 5, and RTC 4. Both
+ten-minute tests pass. All five unused domains restore context and return
 to off. The older measurements below keep their original package versions.
 
 ## Signed TNR startup, 31 December 2026
@@ -67,8 +67,30 @@ is flashed during these tests.
 The private WLAN I/A kernel passes its build, all 9423 core symbol CRCs,
 and a complete DT comparison. Only four WLAN properties change. Its RAM
 boot image uses this builder's ramdisk and passes header, AVB, and LZ4
-checks. The exact-image guard passes local rejection tests. Neither the
-candidate nor the guard is installed. Manual Fastboot is needed next.
+checks. The exact-image guard passes local rejection tests. The candidate
+runs from RAM. Its temporary guard also accepts the original signed
+kernel for recovery. No boot, userdata, or vendor partition is flashed.
+
+With L1 disabled, thirty-second RTC tests pass with Wi-Fi on and off.
+Both alarms clear and Wi-Fi returns. All five domains restore context
+and return to off. No checked kernel, Wi-Fi, UFS, or PHY fault occurs.
+USB stays connected. These tests do not measure battery power.
+
+Both PCIe channels have I/A resources. A global L1 switch could also
+change the modem channel at its next normal link start. Wi-Fi 12 adds
+a read-only selector that restricts experimental L1 to WLAN by default.
+All five source tests and the full module build pass. All 21 exported
+PCIe symbol CRCs match Wi-Fi 11. Signed COPR build
+[11633167](https://copr.fedorainfracloud.org/coprs/build/11633167) passes.
+Its signature, installation, loaded module notes, and RAM startup checks
+pass on the phone. The WLAN-only test enables L1 and reconnects Wi-Fi.
+The driver reports L1.1 before sleep and L1.2 after thirty-second RTC wake.
+The modem L1 policy stays disabled and its L1 sequence counts stay zero.
+RTC tests pass with Wi-Fi on and off. Both alarms clear and Wi-Fi returns.
+All five domain contexts and hardware fault checks pass. Both native
+cameras then capture three buffers. Sensor supplies return to idle.
+These USB-connected tests confirm function. Measured power saving
+and automatic L1 startup remain unqualified.
 
 A separate source check finds the PDP VRA gate mapped to the PDP BUS
 register. The public VRA register is 0x20f4. A private one-line fix passes
@@ -78,8 +100,22 @@ need explicit parent control before further unused-domain tests.
 Google exposes CORE_STATS and SOC_STATS through named ACPM buffers.
 The public formats cover CPU, cluster, MIF, and full-system residency.
 Linux currently has no named-buffer view. Add a bounded read-only view
-inside the existing ACPM owner before further cluster changes. No such
-reader is installed, and no cluster saving is claimed.
+inside the existing ACPM owner before further cluster changes. The private
+diagnostic passes 37 metadata and snapshot tests, 50,000 bounds tests,
+and a kernel compile check. FlexPMU reads use only four public counters.
+They skip IPC and log fields. The diagnostic adds no register write,
+mailbox command, or background task. It is not installed or published.
+Its separate full kernel build passes. The DT matches signed kernel 21,
+and all 9423 core symbol CRCs match. Its boot image uses this builder's
+ramdisk and passes header, AVB, kernel, and compression checks. The tested
+parameter name is `acpm_protocol.residency_stats=1`. A separate RAM test
+must confirm the firmware format. No cluster saving is claimed.
+
+COPR commit `9ad3794` packages the device-tested WLAN DT change as kernel
+22. Fresh RPM preparation and all existing kernel source checks pass.
+Signed build [11633239](https://copr.fedorainfracloud.org/coprs/build/11633239)
+is pending. It contains no ACPM diagnostic. L1 stays off by default.
+The builder minimum remains kernel 21 until the signed build is available.
 
 Raw records remain in the ignored build tree. Private plans are in /tmp.
 The modem, protection, UFS settings, and freeze default remain unchanged.

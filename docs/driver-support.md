@@ -4,6 +4,36 @@ See the [unattended review](unattended-driver-review.md) for the
 30 December 2026 device tests, RTC and GNSS fixes, and remaining work.
 The image checkpoints below keep their original package versions.
 
+## WLAN L1 RAM test, 31 December 2026
+
+Signed Wi-Fi 12 adds a WLAN-only selector for experimental L1 control.
+COPR build [11633167](https://copr.fedorainfracloud.org/coprs/build/11633167)
+passes. Signature, installation, and loaded module note checks pass.
+All 21 exported PCIe symbol CRCs match Wi-Fi 11.
+
+The private kernel changes only four WLAN DT properties. All 9423 core
+symbol CRCs match signed kernel 21. The image uses this builder's ramdisk.
+It runs from RAM. No boot, userdata, or vendor partition is flashed.
+
+With L1 disabled, thirty-second RTC tests pass with Wi-Fi on and off.
+With WLAN-only L1 enabled, Wi-Fi reconnects. The driver reports L1.1
+before sleep and L1.2 after wake. The on and off RTC cycles last 30.245
+and 29.589 seconds. Both alarms clear and Wi-Fi returns. All five domains
+restore context and return to off. No checked kernel, Wi-Fi, UFS, or PHY
+fault occurs. The modem stays registered. Its L1 policy stays disabled
+and its L1 sequence counts stay zero. Both native cameras then capture
+three buffers. Sensor supplies return to idle. No photo file is saved.
+
+USB stays connected for these functional tests. Measured power saving,
+the signed kernel DT update, and automatic L1 startup remain unqualified.
+The temporary kernel guard retains the original signed image check.
+Raw test records stay in the ignored build tree.
+
+Kernel 22 source packages this tested DT change in COPR commit `9ad3794`.
+Fresh RPM preparation and all existing kernel source checks pass. Signed
+build [11633239](https://copr.fedorainfracloud.org/coprs/build/11633239)
+and normal boot are pending. Its L1 default stays off.
+
 ## Signed TNR startup, 31 December 2026
 
 Signed power 5 and runtime 53 pass normal boot with kernel 21 and Wi-Fi
