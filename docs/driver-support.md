@@ -4,6 +4,71 @@ See the [unattended review](unattended-driver-review.md) for the
 30 December 2026 device tests, RTC and GNSS fixes, and remaining work.
 The image checkpoints below keep their original package versions.
 
+## Signed G3AA startup, 31 December 2026
+
+Signed power 4 and runtime 52 pass normal boot with kernel 21 and Wi-Fi
+11. GDC, MCSC, BO, and G3AA are off through one protected startup service.
+The installed kernel and slot checks pass. Phosh, modem registration,
+Wi-Fi, cameras, audio, and protection services pass. No system service
+fails. The temporary G3AA prototype is gone after reboot.
+
+| Wi-Fi | Requested time | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- |
+| On | 30 seconds | 29.616 seconds | 27.979 seconds |
+| Off | 120 seconds | 120.083 seconds | 118.781 seconds |
+
+Each RTC test restores all four contexts and returns every domain to off.
+The alarm is cleared and Wi-Fi returns. USB is disconnected. These short
+functional tests do not give a useful battery-power estimate.
+
+Power 4 and runtime 52 signed builds are
+[11631652](https://copr.fedorainfracloud.org/coprs/build/11631652) and
+[11631654](https://copr.fedorainfracloud.org/coprs/build/11631654).
+Both RPM signatures pass on the device. COPR source commit is `92eca43`.
+The builder requires runtime 52 for new userdata images. The standard
+rootless `make build` passes. The 3 GiB filesystem, startup presets, and
+package versions pass. Its kernel matches boot.img. All images belong to
+the invoking user. A repeated build skips all three files. No userdata or
+vendor image is flashed.
+
+## USB-free power pair, 31 December 2026
+
+Signed kernel 21, Wi-Fi 11, power 3, and runtime 51 pass two ten-minute
+USB-free RTC tests. GDC, MCSC, and BO stay off. G3AA is not loaded during
+this pair.
+
+| Wi-Fi | Average current | Average power | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- | --- |
+| On | 227.8 mA | 0.929 W | 600.456 seconds | 599.058 seconds |
+| Off | 168.1 mA | 0.684 W | 599.523 seconds | 598.222 seconds |
+
+Both logind sleep notices pass. The RTC wakes the same boot and its alarm
+is cleared. All three domains restore context and return to off. Every
+CPU records two or three accepted sleep entries. Timer IRQ rates are
+1.68 and 1.78 per second. No checked kernel, Wi-Fi, UFS, or PHY fault
+occurs. Wi-Fi returns. Protection services remain active. The modem stays
+registered, with no active call or connected data bearer.
+
+The difference is 59.7 mA and 0.245 W. It estimates the combined Wi-Fi
+radio and PCIe-link share under these conditions. About 74 percent of the
+Wi-Fi-on power remains with Wi-Fi off. The remaining 0.684 W floor is
+still high. This test uses freeze, not full suspend-to-RAM.
+
+These are single gauge samples. Charge-counter losses are 38000 and
+28000 microampere-hours. Temperature falls from 27.7 C to 26.2 C in the
+on arm, and from 26.5 C to 25.2 C in the off arm. Start temperature and
+charge differ from the older kernel 20 pair. Do not assign the difference
+between versions to one driver. A one-milliampere-hour counter change
+affects a ten-minute estimate by about 6 mA. Repeat matched thirty-minute
+tests for the final power budget. Raw records stay in the ignored
+`build/night/power-usbfree51/` directory.
+
+G3AA then passes six controlled power cycles. Both native cameras capture
+three buffers while it is off. Thirty-second RTC wake restores all 21
+saved registers and returns it to off. The test restores its held-on
+state at completion. Power 4 and runtime 52 add the tested source.
+Signed installation and normal boot remain the next checks.
+
 ## Persistent sleep fixes, 31 December 2026
 
 Signed kernel 21, Wi-Fi 11, runtime 51, and power driver 3 pass normal
@@ -45,10 +110,10 @@ versions pass. Its kernel matches boot.img. All three images belong to
 the invoking host user. `make build` then skips the existing files.
 No userdata or vendor image is flashed during these driver tests.
 
-USB stays connected for the new CPU and domain tests. They do not measure
-battery power. Next, measure matched USB-free power with these combined
-changes. Then qualify WLAN I/A, L1 substates, cluster power control, and
-further unused domains. Keep automatic suspend disabled.
+USB stays connected for the functional repeats in this section. The
+separate USB-free pair above measures the combined changes. Next, qualify
+WLAN I/A, L1 substates, cluster power control, and further unused domains.
+Keep automatic suspend disabled.
 
 ## Matched sleep power tests, 31 December 2026
 

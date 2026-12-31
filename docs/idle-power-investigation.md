@@ -1,10 +1,36 @@
 # Idle power investigation
 
-Updated on 31 December 2026. The power pair uses signed kernel 20,
-Wi-Fi 10, camera 25, runtime 47, and RTC 4. Kernel 21, Wi-Fi 11, and
-runtime 51 are built from the main COPR source. Signed power 3 passes
-normal boot and thirty-second, Wi-Fi-off two-minute, and ten-minute RTC
-repeats. All three unused domains restore context and return to off.
+Updated on 31 December 2026. The latest USB-free pair uses signed
+kernel 21, Wi-Fi 11, camera 25, runtime 51, power 3, and RTC 4. Both
+ten-minute tests pass. All three unused domains restore context and return
+to off. The older measurements below keep their original package versions.
+
+## Signed G3AA startup, 31 December 2026
+
+Signed power 4 and runtime 52 pass normal boot with kernel 21 and Wi-Fi
+11. GDC, MCSC, BO, and G3AA are off through one protected startup service.
+The installed kernel and slot checks pass. Phosh, modem registration,
+Wi-Fi, cameras, audio, and protection services pass. No system service
+fails. The temporary G3AA prototype is gone after reboot.
+
+| Wi-Fi | Requested time | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- |
+| On | 30 seconds | 29.616 seconds | 27.979 seconds |
+| Off | 120 seconds | 120.083 seconds | 118.781 seconds |
+
+Each RTC test restores all four contexts and returns every domain to off.
+The alarm is cleared and Wi-Fi returns. USB is disconnected. These short
+functional tests do not give a useful battery-power estimate.
+
+Power 4 and runtime 52 signed builds are
+[11631652](https://copr.fedorainfracloud.org/coprs/build/11631652) and
+[11631654](https://copr.fedorainfracloud.org/coprs/build/11631654).
+Both RPM signatures pass on the device. COPR source commit is `92eca43`.
+The builder requires runtime 52 for new userdata images. The standard
+rootless `make build` passes. The 3 GiB filesystem, startup presets, and
+package versions pass. Its kernel matches boot.img. All images belong to
+the invoking user. A repeated build skips all three files. No userdata or
+vendor image is flashed.
 
 ## Current results
 
@@ -12,12 +38,53 @@ repeats. All three unused domains restore context and return to off.
 | --- | --- | --- |
 | Wi-Fi-off resume | Signed Wi-Fi 11 passes normal boot and RTC wake with Wi-Fi on and off. | Test connected PCIe low-power states. |
 | Wi-Fi-on sleep entry | Scan preparation and bounded wake-lock expiry pass. Signed startup and a ten-minute RTC repeat pass. | Repeat matched USB-free power tests. |
-| Sleep power | The earlier kernel 20 pair gives 192.0 mA / 0.778 W with Wi-Fi off and 276.0 mA / 1.108 W with Wi-Fi on. | Measure the CPU and local-domain fixes separately. |
+| Sleep power | The kernel 21 pair gives 168.1 mA / 0.684 W with Wi-Fi off and 227.8 mA / 0.929 W with Wi-Fi on. | Reduce the remaining hardware power floor. Repeat longer matched tests. |
 | CPU deep idle | Signed kernel 21 prepares each CPU for freeze. All eight CPUs record accepted sleep entries. Normal boot and RTC repeats pass. | Measure savings and qualify the separate last-core cluster sequence. |
-| Unused GDC | Signed power 3 and runtime 51 keep GDC off after protected startup. Both cameras and RTC repeats pass. | Measure USB-free savings. |
-| Unused MCSC | Six controlled cycles, both native cameras, signed startup, and RTC repeats pass. All 50 saved registers restore. | Measure USB-free savings. |
-| Unused BO | Six controlled cycles, both native cameras, signed startup, and RTC repeats pass. All 17 saved registers restore. | Measure USB-free savings. |
+| Unused GDC | Signed power 3 and runtime 51 keep GDC off after protected startup. Both cameras and RTC repeats pass. | Combined USB-free pair passes. Isolate further savings. |
+| Unused MCSC | Six controlled cycles, both native cameras, signed startup, and RTC repeats pass. All 50 saved registers restore. | Combined USB-free pair passes. Isolate further savings. |
+| Unused BO | Six controlled cycles, both native cameras, signed startup, and RTC repeats pass. All 17 saved registers restore. | Combined USB-free pair passes. Isolate further savings. |
+| Unused G3AA | Signed power 4 and runtime 52 pass normal boot and RTC wake with Wi-Fi on and off. All 21 saved registers restore. | Measure the combined USB-free power. |
 | WLAN I/A | The public resource and three clocks are checked. The complete candidate Bluejay DT compiles. | RAM-boot the candidate and qualify L1 substates. No live PCIe setting is changed. |
+
+## USB-free power pair, 31 December 2026
+
+Signed kernel 21, Wi-Fi 11, power 3, and runtime 51 pass two ten-minute
+USB-free RTC tests. GDC, MCSC, and BO stay off. G3AA is not loaded during
+this pair.
+
+| Wi-Fi | Average current | Average power | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- | --- |
+| On | 227.8 mA | 0.929 W | 600.456 seconds | 599.058 seconds |
+| Off | 168.1 mA | 0.684 W | 599.523 seconds | 598.222 seconds |
+
+Both logind sleep notices pass. The RTC wakes the same boot and its alarm
+is cleared. All three domains restore context and return to off. Every
+CPU records two or three accepted sleep entries. Timer IRQ rates are
+1.68 and 1.78 per second. No checked kernel, Wi-Fi, UFS, or PHY fault
+occurs. Wi-Fi returns. Protection services remain active. The modem stays
+registered, with no active call or connected data bearer.
+
+The difference is 59.7 mA and 0.245 W. It estimates the combined Wi-Fi
+radio and PCIe-link share under these conditions. About 74 percent of the
+Wi-Fi-on power remains with Wi-Fi off. The remaining 0.684 W floor is
+still high. This test uses freeze, not full suspend-to-RAM.
+
+These are single gauge samples. Charge-counter losses are 38000 and
+28000 microampere-hours. Temperature falls from 27.7 C to 26.2 C in the
+on arm, and from 26.5 C to 25.2 C in the off arm. Start temperature and
+charge differ from the older kernel 20 pair. Do not assign the difference
+between versions to one driver. A one-milliampere-hour counter change
+affects a ten-minute estimate by about 6 mA. Repeat matched thirty-minute
+tests for the final power budget. Raw records stay in the ignored
+`build/night/power-usbfree51/` directory.
+
+G3AA then passes six controlled power cycles. Both native cameras capture
+three buffers while it is off. Thirty-second RTC wake restores all 21
+saved registers and returns it to off. The test restores its held-on
+state at completion. Power 4 and runtime 52 add the tested source.
+Signed installation and normal boot remain the next checks.
+
+## Earlier functional repeats
 
 The current ten-minute repeat lasts 599.519 seconds. Timekeeping is
 suspended for 598.155 seconds. Every CPU records two accepted sleep
@@ -25,9 +92,9 @@ entries. The timer IRQ change is 996, or 1.66 per second over the cycle.
 No checked kernel, Wi-Fi, UFS, or PHY fault occurs. All three domains
 restore context and return to off. Both native cameras capture after wake.
 
-The new CPU and domain tests keep USB connected. Battery current during
-these checks is not a sleep-power result. The earlier USB-free pair below
-keeps its original package versions.
+The functional repeats in this section keep USB connected. They do
+not measure sleep power. The older USB-free pair below keeps its original
+package versions.
 
 The first USB-free ten-minute Wi-Fi-off test with signed Wi-Fi 10 passes.
 It measures 192.0 mA and 0.778 W over 599.90 seconds. Timekeeping is
@@ -64,7 +131,7 @@ through reboot. Protection services, modem startup, and Wi-Fi pass.
 Temporary phase controls and the USB kernel log reader are removed.
 The source change is committed and pushed to the main COPR repository.
 
-## Last valid USB-free baseline
+## Earlier USB-free baseline
 
 The ten-minute test enters suspend-to-idle through logind. The RTC wakes
 the same boot after 599.626 seconds. Timekeeping is suspended for 597.954
@@ -334,6 +401,29 @@ voltage, temperature, and `CLOCK_BOOTTIME` before and after sleep. Send no
 SSH traffic during the interval. Verify both sleep notices, the same
 boot, RTC IRQ and event changes, and no early wake. Clear the alarm after
 resume. Allow the extra 60-second recovery wait before a manual restart.
+
+## CPU source checks before further power changes
+
+The public Google CPU device tree at tag `android-16.0.0_r0.9` sets
+10000 microseconds as the target residency for all cluster modes.
+The allowed masks are CPUs 4-5 and 6-7. The little-cluster mode has no
+entry-allowed property. The Google parser treats that absence as a
+disabled mode. Keep those masks in a future candidate. Do not enable
+all clusters by default. Full-system SICD remains a separate experiment.
+
+Kernel 21 handles CPU_PM_ENTER and CPU_PM_EXIT in its GS101 notifier.
+It does not handle CPU_PM_ENTER_FAILED. The kernel notifier core sends
+that failure notice to successful earlier notifiers if a later notifier
+rejects entry. A source-only test confirms that the current callback
+omits cleanup for 100 repeated failures. A candidate calls the existing
+online cleanup for that notice. Its 100 cycles, normal exit, reboot
+exclusion, and lock checks pass.
+
+This control-flow finding does not prove that a later notifier failed
+in the measured sleep tests. The signed checkpoint records accepted
+CPU sleep entries and no entry storm. The cleanup candidate is not
+installed or published. Qualify it with rejected-entry diagnostics and
+a RAM test before persistent use. It adds no register sequence.
 
 ## Further local-domain source review
 
