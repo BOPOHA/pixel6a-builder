@@ -101,7 +101,7 @@ Google exposes CORE_STATS and SOC_STATS through named ACPM buffers.
 The public formats cover CPU, cluster, MIF, and full-system residency.
 Linux currently has no named-buffer view. Add a bounded read-only view
 inside the existing ACPM owner before further cluster changes. The private
-diagnostic passes 37 metadata and snapshot tests, 50,000 bounds tests,
+diagnostic passes 39 metadata and snapshot tests, 50,000 bounds tests,
 and a kernel compile check. FlexPMU reads use only four public counters.
 They skip IPC and log fields. The diagnostic adds no register write,
 mailbox command, or background task. It is not installed or published.
@@ -114,8 +114,11 @@ must confirm the firmware format. No cluster saving is claimed.
 COPR commit `9ad3794` packages the device-tested WLAN DT change as kernel
 22. Fresh RPM preparation and all existing kernel source checks pass.
 Signed build [11633239](https://copr.fedorainfracloud.org/coprs/build/11633239)
-is pending. It contains no ACPM diagnostic. L1 stays off by default.
-The builder minimum remains kernel 21 until the signed build is available.
+passes. Both kernel RPM signatures pass. Its DT matches the RAM candidate,
+and all 9423 core symbol CRCs match. It contains no ACPM diagnostic.
+The builder now requires kernel 22. Its separate rootless boot build and
+image checks pass. Normal signed boot remains pending. L1 stays off by
+default until its tested startup setting is installed.
 
 Raw records remain in the ignored build tree. Private plans are in /tmp.
 The modem, protection, UFS settings, and freeze default remain unchanged.
@@ -651,7 +654,7 @@ WLAN I/A resources and L1 substates, complete last-core cluster control,
 and a clock-consumer audit. Keep `SuspendState=freeze`, protection,
 modem registration, Wi-Fi D0 retention, and automatic suspend disabled.
 
-## WLAN I/A source candidate
+## Earlier WLAN I/A source candidate
 
 The active WLAN controller reports I/A missing, L0, and zero L1-enable
 counts. Its capability offsets match the owned controller sequence.
@@ -662,7 +665,36 @@ A local source candidate adds the public HSI2 I/A range at 0x14500000,
 size 0x1000, and three GEN4A clocks with IDs 7, 8, and 30. The full
 Bluejay Device Tree compiles. Resource names, clock IDs, and clock
 counts pass. The candidate keeps the switch off and changes no modem
-node. It is not installed or published. Keep it separate until a RAM
-trial passes controlled WLAN link setup, firmware download, radio-off,
-RTC resume, and recovery. Do not change a bound platform resource or
-force ASPM from userspace.
+node. This early candidate was kept separate for RAM qualification.
+The later WLAN section gives the completed tests and signed kernel 22
+build. Do not change a bound platform resource or force ASPM from userspace.
+
+## WLAN L1 power pair, 31 December 2026
+
+The exact WLAN I/A RAM image and signed Wi-Fi 12 pass two USB-free
+ten-minute RTC tests. Wi-Fi stays connected in both tests. Only WLAN L1
+changes. Power 5 and runtime 53 keep all five unused domains off.
+
+| WLAN L1 | Average current | Average power | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- | --- |
+| On | 119.9 mA | 0.486 W | 600.347 seconds | 598.770 seconds |
+| Off | 192.1 mA | 0.772 W | 599.555 seconds | 598.045 seconds |
+
+The measured saving is 72.2 mA / 0.286 W. Timer IRQ rates are 2.41 and
+2.20 per second. Both RTC wakes, empty alarms, Wi-Fi returns, and all
+five restored domain contexts pass. No checked kernel, Wi-Fi, UFS, or
+PHY fault occurs. The modem stays registered with L1 disabled and zero
+L1 sequence counts. No cellular traffic test is run.
+
+These are single gauge samples. A 1 mAh step changes each ten-minute
+estimate by about 6 mA. Temperature changes from 27.6 to 25.2 C in the
+on arm and 25.5 to 24.7 C in the off arm. Repeat matched thirty-minute
+tests before the final standby power claim. The remaining 0.486 W is
+still high. Firmware CPU, cluster, MIF, and SoC residency checks are next.
+
+Runtime 54 packages the WLAN-only setting before Wi-Fi firmware startup.
+It checks I/A resources, clock names and IDs, the HSI2 provider, the running
+kernel, and one pcie_aspm=off boot option. Missing prerequisites keep L1
+off. Kernel 22 and Wi-Fi 12 are required. Five startup tests and all
+existing runtime tests pass. The builder adds the tested boot option.
+Signed runtime build and normal signed startup remain pending.

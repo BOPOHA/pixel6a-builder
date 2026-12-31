@@ -32,7 +32,10 @@ Raw test records stay in the ignored build tree.
 Kernel 22 source packages this tested DT change in COPR commit `9ad3794`.
 Fresh RPM preparation and all existing kernel source checks pass. Signed
 build [11633239](https://copr.fedorainfracloud.org/coprs/build/11633239)
-and normal boot are pending. Its L1 default stays off.
+passes. RPM signatures pass. Its DT matches the RAM image, and all 9423
+core symbol CRCs match. The builder now requires kernel 22. Its separate
+rootless boot build and image checks pass. Normal boot remains pending.
+Its L1 default stays off.
 
 ## Signed TNR startup, 31 December 2026
 
@@ -2230,3 +2233,33 @@ library names display_info, hall_effect_service, magcc, and uinput device
 interfaces. This is static evidence. No sensor sample or Android service
 was tested. The Goodix startup file names goodix_fp and fth_fd devices.
 Their Linux driver and secure-service integration remain open.
+
+## WLAN L1 power pair, 31 December 2026
+
+The exact WLAN I/A RAM image and signed Wi-Fi 12 pass two USB-free
+ten-minute RTC tests. Wi-Fi stays connected in both tests. Only WLAN L1
+changes. Power 5 and runtime 53 keep all five unused domains off.
+
+| WLAN L1 | Average current | Average power | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- | --- |
+| On | 119.9 mA | 0.486 W | 600.347 seconds | 598.770 seconds |
+| Off | 192.1 mA | 0.772 W | 599.555 seconds | 598.045 seconds |
+
+The measured saving is 72.2 mA / 0.286 W. Timer IRQ rates are 2.41 and
+2.20 per second. Both RTC wakes, empty alarms, Wi-Fi returns, and all
+five restored domain contexts pass. No checked kernel, Wi-Fi, UFS, or
+PHY fault occurs. The modem stays registered with L1 disabled and zero
+L1 sequence counts. No cellular traffic test is run.
+
+These are single gauge samples. A 1 mAh step changes each ten-minute
+estimate by about 6 mA. Temperature changes from 27.6 to 25.2 C in the
+on arm and 25.5 to 24.7 C in the off arm. Repeat matched thirty-minute
+tests before the final standby power claim. The remaining 0.486 W is
+still high. Firmware CPU, cluster, MIF, and SoC residency checks are next.
+
+Runtime 54 packages the WLAN-only setting before Wi-Fi firmware startup.
+It checks I/A resources, clock names and IDs, the HSI2 provider, the running
+kernel, and one pcie_aspm=off boot option. Missing prerequisites keep L1
+off. Kernel 22 and Wi-Fi 12 are required. Five startup tests and all
+existing runtime tests pass. The builder adds the tested boot option.
+Signed runtime build and normal signed startup remain pending.
