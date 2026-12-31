@@ -2715,9 +2715,11 @@ W=1. The text sections for the previous five modules are unchanged.
 Runtime passes 25 startup and rollback tests. COPR builds 11634432 and
 11634433 succeed. RPM signature checks pass on the host and the phone.
 Signed kernel 25, power 6, and runtime 55 are installed. The standard
-kernel check is restored. Normal startup still needs the tested boot
-image and a reboot. The current RAM session has the previous power
-modules in memory.
+kernel check is restored. The tested normal image is flashed to boot_a.
+Normal startup passes. All six loaded module build notes match the signed
+RPM. All six domains are off. WLAN-only L1, modem registration, and
+protection services are active. Both native cameras capture three buffers
+after the normal RTC wake.
 The builder now requires runtime 55 for TPU startup. The latest valid
 USB-free result remains 119.99 mA / 488.28 mW. The target is 20 to 50 mA.
 
@@ -2728,3 +2730,17 @@ inner transfer function is unchanged. No SICD entry caller is added.
 This is a local source check, not a device test or a power saving. Queue
 validation, hardware readiness, entry rollback, and first-exit release
 still need the complete system-idle path.
+
+The normal thirty-second RTC cycle lasts 30.474 seconds. Timekeeping is
+suspended for 28.842 seconds. The alarm clears. Wi-Fi returns, and each
+domain restores context and returns to off. No systemd unit fails. The
+diagnostic flags are off, and the temporary RAM unit override is absent.
+USB is connected. This test does not measure battery power.
+
+The earlier RAM session had a black screen while SSH stayed available.
+Its display setup had failed before Phosh started. The later setup
+completion did not prove that the existing desktop recovered. The normal
+boot starts the display successfully. Phosh reports an active screen.
+Physical display confirmation and a USB-free power test remain.
+If SSH works but the Power key does not respond, reboot through SSH and
+hold Volume Down during restart to enter Fastboot.
