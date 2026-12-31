@@ -6,22 +6,24 @@ The image checkpoints below keep their original package versions.
 
 ## Current power result and remaining work
 
-The suspend target is 20 to 50 mA. The complete thirty-minute USB-free
-CPD RAM test measures 119.99 mA / 488.28 mW. RTC wake and all five domain
-restoration checks pass. Clusters 1 and 2 record almost the full interval
-in power-down. The ARM timer rate is 0.738 interrupts per second.
-This result does not meet the target. It is not a matched CPD A/B test.
+The suspend target is 20 to 50 mA. The latest complete thirty-minute
+USB-free test uses normal signed kernel 25, power 6, and runtime 55.
+It measures 144.00 mA / 583.31 mW. Timekeeping is suspended for 99.91
+percent of the interval. The earlier CPD RAM test measures 119.99 mA /
+488.28 mW. These records are not a controlled comparison. The target
+is not reached. See the [full power result](idle-power-investigation.md#signed-kernel-25-thirty-minute-power-test).
 
-SoC, MIF, and SLC sleep counters stay at zero. The AoC MIF request has
-no recorded release. The next work is complete SICD preparation, ACPM
-and peripheral ownership, and the AoC memory-request path. Keep freeze.
-Do not infer a component's power use from its counter alone.
+RTC wake, Wi-Fi, modem registration, and all six domain restoration
+checks pass. Front and main cameras each capture three buffers after
+wake. Protection services pass, and no systemd unit fails. The checked
+kernel journal has no crash, Wi-Fi trap, or storage failure.
 
-Signed kernel 24, modem 18, AoC 4, and modem tools 3 pass RAM and normal
-boot checks. The tested normal image is flashed to boot_a. The standard
-kernel guard is restored and the boot slot is confirmed. The modem is
-registered and all checked services pass. No userdata or vendor partition
-is flashed. The builder now selects kernel 24 or later.
+The tested normal image is flashed to boot_a. All six loaded power
+modules match the signed RPMs. The standard kernel guard is restored.
+SICD preparation, memory-request ownership, and GPU power-domain control
+remain open. GPU software runtime suspend does not prove domain power-off.
+Keep freeze. Do not infer a component's power use from its counter alone.
+The builder requires runtime 55 for protected TPU startup.
 
 ## Signed WLAN checkpoint, 31 December 2026
 

@@ -1,21 +1,21 @@
 # Idle power investigation
 
 Updated on 31 December 2026. The target is 20 to 50 mA in suspend.
-The latest complete USB-free RTC test lasts thirty minutes. It measures
-119.99 mA / 488.28 mW with the checked CPD RAM kernel. Clusters 1 and 2
-record almost the full interval in power-down. The ARM timer rate is
-0.738 interrupts per second. The result does not meet the target.
+The latest complete USB-free RTC test uses the normal signed kernel 25,
+power 6, and runtime 55. It measures 144.00 mA / 583.31 mW over thirty
+minutes. Timekeeping is suspended for 99.91 percent of the interval.
+The result does not meet the target.
 
-SoC, MIF, and SLC sleep counters remain zero. The AoC MIF request has
-no recorded release. Complete SICD preparation and memory-request
-ownership are the next source checks. These facts do not assign a power
-value to one component. Keep SuspendState=freeze during qualification.
+The earlier CPD RAM test measures 119.99 mA / 488.28 mW. These records
+are not a controlled comparison. Do not infer a kernel regression or
+TPU power saving from their difference. See the
+[current signed result](#signed-kernel-25-thirty-minute-power-test).
 
-Signed kernel 24, modem 18, AoC 4, and modem tools 3 pass RAM and normal
-boot checks. The tested image is flashed to boot_a. The standard kernel
-guard is restored. The boot slot is confirmed. The modem is registered
-and all checked services pass. The older records keep their original
-package versions and pending status.
+The normal image is flashed to boot_a. The standard kernel guard is
+restored. All six loaded power modules match the signed RPMs. RTC wake,
+Wi-Fi, modem registration, both cameras, and protection checks pass.
+No systemd unit fails. SICD, MIF sleep, and GPU domain control remain
+implementation work. Keep SuspendState=freeze during qualification.
 
 ## Signed thirty-minute attempt, 31 December 2026
 
@@ -1095,7 +1095,7 @@ LZ4, AVB, symbol CRC, and DT checks. The diagnostic image enables the
 read-only ACPM counters and bounded modem wake trace. The normal image
 leaves both diagnostics off. RAM and normal boot tests remain.
 
-The stock pmucal_system_init path executes 93 initialization entries
+The stock pmucal_system_init path executes 131 initialization entries
 before system idle. Most entries control clocks or dynamic clock gating
 outside the PMU. Some belong to CPU clusters, memory, display, and local
 power domains. A complete port must check their present state and native
@@ -1181,3 +1181,53 @@ ramdisk check pass. The checked diagnostic RAM image also sets
 rd.pixel6a.ram=1. Its device test remains. The flashed checkpoint stays at
 kernel 24. The latest complete USB-free result remains 119.99 mA and
 488.28 mW. The target remains 20 to 50 mA.
+
+## Signed kernel 25 thirty-minute power test
+
+The USB-free test starts at 18:32 UTC on 31 December 2026. The RTC wakes
+the phone after 1800.016 seconds in the same boot. Timekeeping is
+suspended for 1798.473 seconds. No SSH traffic is sent during the interval.
+The charge counter drops by 72000 microampere-hours. Mean voltage is
+4.0507805 V. Average current is 143.999 mA and power is 583.307 mW.
+Battery temperature changes from 27.9 to 25.9 C. Capacity changes from
+81 to 79 percent. USB reports offline at both boundaries. A one-mAh
+counter step changes the calculated current by about 2 mA.
+
+The alarm event and IRQ increase, and the alarm clears. All six domains
+restore their context and return to off. Each domain has one additional
+on and off cycle. The ARM timer has 1126 interrupts, or 0.626 per second.
+Clusters 1 and 2 record 83 and 61 prepared requests and matching first
+exits, with no cancellation. These request counts are not firmware
+residency measurements. The existing modem owner reports sleep preparation,
+inhibitor release, and resume. Wi-Fi returns, the modem stays registered,
+and protection services pass. Front and main cameras each capture three
+native buffers after wake. No systemd unit fails. The checked kernel
+journal has no crash, Wi-Fi trap, storage failure, or call trace.
+
+This complete normal-boot test does not meet the 20 to 50 mA target.
+The earlier 119.99 mA sample uses a different kernel and domain set.
+Matched repeats are required before the difference can identify a
+regression or the power cost of one change.
+
+The post-wake GPU reports runtime suspend with automatic PM. Its DT
+node has no power-domains property. The current Panfrost board data
+has no GPU_PM_RT feature bit. Software runtime suspend therefore does
+not prove that either GS101 GPU power domain is off. The parent G3D and
+embedded G3D domains need a complete provider and consumer relationship.
+Their separate power cost is not measured.
+
+The firmware FDT reserves 0xb7200000 through 0xbfffffff. This covers the
+stock NSCODE page at 0xbffff000. The Linux memory map also marks the
+range reserved. No firmware memory is read by this check. Reservation
+is confirmed, but the cancellation-word ABI still needs validation
+through a native owner. Both running PCIe DT nodes omit use-sicd.
+The command line still has three clk_ignore_unused flags and two
+regulator_ignore_unused flags. Do not remove these before consumer checks.
+
+A complete source parser counts 131 pmucal_lpm_init descriptors. The
+earlier count of 93 missed descriptors that span several lines. Each
+descriptor has ten preserved arguments. The table includes memory and
+CPU clocks, system registers, UFS, and display DMA. It is not applied
+to the phone. The next SICD candidate needs protected peripheral idle
+reports, ACPM transfer exclusion, firmware cancellation handling, and
+complete initialization ownership. A power-mode hint alone is incomplete.

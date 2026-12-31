@@ -548,9 +548,12 @@ TPU domain with GDC, MCSC, BO, G3AA, and TNR. The driver RPM owns the
 public power sequence. Runtime owns startup and rollback. No private
 firmware, test module, or local device record is an image build input.
 
-The latest complete USB-free test measures 119.99 mA / 488.28 mW.
-The target is 20 to 50 mA. Functional tests with USB connected do not
-measure battery power. See [the current checks](driver-support.md#kernel-25-ram-and-tpu-checks).
+The latest complete normal-boot USB-free test measures 144.00 mA /
+583.31 mW with signed kernel 25, power 6, and runtime 55. RTC wake and
+all six domain restoration checks pass. The target is 20 to 50 mA.
+The earlier CPD RAM result is 119.99 mA / 488.28 mW. These samples are
+not a controlled comparison. Functional tests with USB connected do not
+measure battery power. See [the full result](idle-power-investigation.md#signed-kernel-25-thirty-minute-power-test).
 A fresh ACPM query reports MIF at 421 MHz while the clock framework shows
 a cached 2.028 GHz. No memory frequency policy is added. SICD, MIF sleep,
 and the AoC memory-request path remain implementation work.
