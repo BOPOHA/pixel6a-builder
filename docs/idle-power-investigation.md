@@ -706,3 +706,24 @@ installed. The packaged helper, exact RAM image check, five domain
 contexts, protection services, and modem policy pass. Normal signed
 boot and automatic startup remain pending. Fresh userdata is building
 through standard make build with kernel 22 and runtime 54.
+
+## Fresh images, 31 December 2026
+
+Standard rootless make build passes with kernel 22, runtime 54, Wi-Fi 12,
+power 5, and camera 25. The 3 GiB userdata filesystem passes read-only
+e2fsck. Its service presets and PARTLABEL=userdata fstab pass. All three
+outputs belong to host UID/GID 1000. All image checksums pass. A repeated
+make build skips all three outputs. The original images remain saved
+for recovery. No userdata or vendor image is flashed in these tests.
+
+The GitHub build for builder commit efa99fd also passes.
+[Run 52962399993](https://github.com/BOPOHA/pixel6a-builder/actions/runs/52962399993)
+builds all three images and runs its checksum checks. The earlier run
+failed during COPR HTTP 503 downtime. The new run uses published runtime 54.
+
+Kernel 22 and runtime 54 are installed on the phone. The packaged WLAN
+helper and exact RAM image checks pass. Modem L1 stays off. Normal signed
+boot and automatic startup still need Fastboot. The separate read-only
+firmware diagnostic is ready for RAM boot after that physical step.
+The remaining 0.486 W needs CPU, cluster, MIF, and SoC residency evidence
+and longer matched power tests. No final standby power claim is made.
