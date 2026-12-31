@@ -5,6 +5,85 @@ kernel 21, Wi-Fi 11, camera 25, runtime 51, power 3, and RTC 4. Both
 ten-minute tests pass. All three unused domains restore context and return
 to off. The older measurements below keep their original package versions.
 
+## Signed TNR startup, 31 December 2026
+
+Signed power 5 and runtime 53 pass normal boot with kernel 21 and Wi-Fi
+11. GDC, MCSC, BO, G3AA, and TNR are off through one protected startup
+service. The installed kernel and slot checks pass. Phosh, modem
+registration, Wi-Fi, cameras, audio, and protection services pass. No
+system service fails. Both RPM signatures pass on the device.
+
+TNR uses all 53 public saved registers. It retains both conditional QCH
+writes and reads their condition through the existing OTP regmap. The
+current phone correctly takes the non-matching branch. No OTP write or
+second register mapping is added. Missing devices, regmaps, read failures,
+and failed write checks reject the request. The shared callback restores
+power and the full saved context after a failed pre-off step.
+
+Five providers pass 55 callback and error-path cases. Separate tests use
+the actual TNR condition functions and cover partial-write restoration.
+Runtime passes 22 startup and restoration cases. TNR passes six controlled
+device cycles and front/main capture while off. Its local thirty-second
+RTC test restores all context and returns TNR to off.
+
+The signed thirty-second RTC cycle lasts 29.991 seconds. Timekeeping is
+suspended for 28.264 seconds. Every domain restores context and returns
+to off. The alarm is cleared and Wi-Fi returns. USB stays disconnected.
+The signed five-domain checkpoint passes two ten-minute USB-free tests.
+
+| Wi-Fi | Average current | Average power | Cycle time | Timekeeping suspended |
+| --- | --- | --- | --- | --- |
+| On | 216.0 mA | 0.864 W | 600.006 seconds | 598.502 seconds |
+| Off | 155.9 mA | 0.624 W | 600.227 seconds | 598.894 seconds |
+
+Both logind sleep notices and same-boot RTC wake pass. Every domain
+restores its complete context and returns to off. The alarm clears and
+Wi-Fi returns. No checked kernel, Wi-Fi, UFS, or PHY fault occurs.
+Timer IRQ rates are 1.58 and 1.97 per second. Every CPU
+records accepted sleep entries. Protection stays active. The modem stays
+registered. No cellular data, SMS, or call test is run.
+Both native cameras then capture three buffers. Sensor supplies return
+to idle. All five domains stay off. No photo file is saved.
+
+The Wi-Fi radio and PCIe-link difference is
+60.1 mA / 0.240 W. The remaining
+0.624 W floor is still high. These are single gauge samples.
+A one-milliampere-hour counter step changes a ten-minute estimate by
+about 6 mA. Temperature and charge differ from the earlier three-domain
+pair. Do not assign the version difference to one driver. Repeat matched
+thirty-minute tests before the final power budget.
+
+Power 5 and runtime 53 signed builds are
+[11632192](https://copr.fedorainfracloud.org/coprs/build/11632192) and
+[11632193](https://copr.fedorainfracloud.org/coprs/build/11632193).
+COPR source commit is `e68b855`. New userdata images require runtime 53.
+The standard rootless `make build` passes. The 3 GiB filesystem, package
+versions, startup presets, matching kernel, and image ownership pass.
+A repeated build skips all three images. No userdata or vendor image
+is flashed during these tests.
+
+## Next platform power checks
+
+The private WLAN I/A kernel passes its build, all 9423 core symbol CRCs,
+and a complete DT comparison. Only four WLAN properties change. Its RAM
+boot image uses this builder's ramdisk and passes header, AVB, and LZ4
+checks. The exact-image guard passes local rejection tests. Neither the
+candidate nor the guard is installed. Manual Fastboot is needed next.
+
+A separate source check finds the PDP VRA gate mapped to the PDP BUS
+register. The public VRA register is 0x20f4. A private one-line fix passes
+source checks. It is excluded from the WLAN image. PDP/IPP and DNS/ITP
+need explicit parent control before further unused-domain tests.
+
+Google exposes CORE_STATS and SOC_STATS through named ACPM buffers.
+The public formats cover CPU, cluster, MIF, and full-system residency.
+Linux currently has no named-buffer view. Add a bounded read-only view
+inside the existing ACPM owner before further cluster changes. No such
+reader is installed, and no cluster saving is claimed.
+
+Raw records remain in the ignored build tree. Private plans are in /tmp.
+The modem, protection, UFS settings, and freeze default remain unchanged.
+
 ## Signed G3AA startup, 31 December 2026
 
 Signed power 4 and runtime 52 pass normal boot with kernel 21 and Wi-Fi
