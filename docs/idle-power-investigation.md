@@ -11,10 +11,11 @@ no recorded release. Complete SICD preparation and memory-request
 ownership are the next source checks. These facts do not assign a power
 value to one component. Keep SuspendState=freeze during qualification.
 
-Signed kernel 24, modem 18, AoC 4, and modem tools 3 are installed.
-The phone still runs the earlier RAM kernel and loaded drivers. The new
-signed boot images pass local checks. RAM and normal boot tests remain.
-The older measurements below keep their original package versions.
+Signed kernel 24, modem 18, AoC 4, and modem tools 3 pass RAM and normal
+boot checks. The tested image is flashed to boot_a. The standard kernel
+guard is restored. The boot slot is confirmed. The modem is registered
+and all checked services pass. The older records keep their original
+package versions and pending status.
 
 ## Signed thirty-minute attempt, 31 December 2026
 
@@ -1101,3 +1102,42 @@ power domains. A complete port must check their present state and native
 owner. Do not apply this table as unowned register writes. Do not read a
 powered-off domain through a separate mapping. These source findings do
 not establish the power use of an individual clock or domain.
+
+
+## Signed kernel 24 RTC check
+
+The signed kernel 24 RAM image passes the two-minute RTC test. The cycle
+lasts 119.747 seconds. Timekeeping is suspended for 117.631 seconds.
+The same-boot alarm wake passes. The alarm clears and Wi-Fi returns.
+ModemManager authorization works before sleep and after resume. The
+loaded modem 18 and AoC 4 build notes match their signed RPMs.
+CPU 7 hotplug, front and main camera capture, all five domain restoration
+checks, and protection services pass. USB is connected. This test does
+not measure battery power. The normal boot flash remains pending.
+
+CORE_STATS, SOC_STATS, and FLEXPMU_DBG read successfully. IPC_STATS
+returns EINVAL before and after sleep. Its result is invalid. A separate
+format correction preserves individual channel errors and later valid
+channels. It passes 15 local cases and an ARM object build. Its device
+test remains. No failed channel is treated as idle.
+
+The existing modem owner still reports screen-state status 22. No wake
+receive trace record is captured in this RTC cycle. This does not resolve
+the earlier CP wake or identify its cause. The suspend target remains
+20 to 50 mA. The latest complete power result remains 119.99 mA.
+
+
+## Persistent signed kernel 24 checkpoint
+
+The normal boot_a image uses the tested signed kernel 24 and this
+builder's ramdisk. Normal startup, installed kernel, boot slot, default-off
+diagnostics, modem registration, and protection checks pass. All five
+unused domains are off. The standard runtime kernel guard is restored.
+No userdata or vendor partition is changed. The suspend target remains
+20 to 50 mA. This normal boot check does not measure battery power.
+
+The public IPC format correction is source commit 77ff369. COPR build
+11634284 will produce kernel release 25. It changes only the default-off
+IPC diagnostic error report. Fifteen local cases, ARM compilation, and
+patch replay pass. Its device test remains. Keep signed kernel 24 as the
+current tested checkpoint until the next candidate passes.

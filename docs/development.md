@@ -127,10 +127,10 @@ select boot support, the audio stack, the decoder, and Phosh GDK. Boot does not 
 userdata as an input.
 
 `KERNEL_PACKAGE` selects the kernel package for both builders. Its default
-is `kernel-pixel6a >= 7.3.0-19`. To use a fixed COPR release, set a full package name:
+is `kernel-pixel6a >= 7.3.0-24`. To use a fixed COPR release, set a full package name:
 
 ```sh
-make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-19.fc45.aarch64
+make KERNEL_PACKAGE=kernel-pixel6a-7.3.0-24.fc45.aarch64
 ```
 
 Use a kernel release supported by the runtime driver packages. A new boot
@@ -179,7 +179,7 @@ After this update, run `make -B build`. Build boot and userdata together
 so their kernel modules match. Existing image targets
 do not rebuild when package versions change.
 
-The image installs `pixel6a-runtime >= 1.0-38`. Its dependencies include
+The image installs `pixel6a-runtime >= 1.0-54`. Its dependencies include
 `pixel6a-boot-support >= 1.0-2` and the signed driver packages.
 The runtime supplies protected battery, CPU, audio, radio, display, and
 GPU startup. It also supplies NFC, camera GPIO, media keys, and display

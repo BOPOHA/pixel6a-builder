@@ -16,7 +16,7 @@ The builder uses the same Fedora bootstrap code as userdata. It installs
 SSH tools. No desktop or userdata image is needed.
 
 `KERNEL_PACKAGE` selects the COPR kernel package. Its default is
-`kernel-pixel6a >= 7.3.0-16`. Userdata uses the same setting. Use a release supported
+`kernel-pixel6a >= 7.3.0-24`. Userdata uses the same setting. Use a release supported
 by the runtime drivers. The boot kernel and flashed userdata modules
 must match.
 
