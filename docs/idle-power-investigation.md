@@ -1,0 +1,347 @@
+# Idle power investigation
+
+Updated on 31 December 2026. The power pair uses signed kernel 20,
+Wi-Fi 10, camera 25, runtime 47, and RTC 4. Kernel 21, Wi-Fi 11, and
+runtime 48 are now built from the main COPR source. Normal boot passes.
+RTC checks on this checkpoint are in progress.
+
+## Current results
+
+| Item | Result | Open work |
+| --- | --- | --- |
+| Wi-Fi-off resume | Fixed. All six device, late, and no-IRQ phase tests pass with Wi-Fi on and off. Full RTC wake passes on the diagnostic and installed kernels. | The source is published. Verify the new signed package checkpoint. |
+| Wi-Fi-on sleep entry | Two earlier diagnostic tests reject sleep with an active scan wake lock. The new signed-driver ten-minute test passes. | The active-scan RTC test passes. Repeat on the new signed checkpoint. |
+| Sleep power | Matched ten-minute tests give 192.0 mA / 0.778 W with Wi-Fi off and 276.0 mA / 1.108 W with Wi-Fi on. | Reduce the remaining SoC power and qualify Wi-Fi PCIe low-power states. |
+| CPU deep idle | Thirty-second and two-minute CPU preparation RAM tests record two accepted sleep entries on each CPU. RTC wake passes. | Repeat wake tests and measure USB-free power. |
+| SoC power domains | Many unused domains stay on at sleep boundaries. | Qualify complete power control for one unused leaf domain. |
+
+The first USB-free ten-minute Wi-Fi-off test with signed Wi-Fi 10 passes.
+It measures 192.0 mA and 0.778 W over 599.90 seconds. Timekeeping is
+suspended for 598.51 seconds. The charge counter falls by 32000
+microampere-hours. Temperature falls from 31.6 C to 29.8 C. The timer IRQ
+rate is 1.60 per second. Accepted PSCI entries remain zero. There are no
+checked kernel errors or failed services. The modem stays registered.
+Wi-Fi reconnects after RTC wake. The scan candidate is not loaded.
+
+The matched Wi-Fi-on arm also passes. It measures 276.0 mA and 1.108 W
+over 599.96 seconds. Timekeeping is suspended for 598.59 seconds. The
+charge counter falls by 46000 microampere-hours. Temperature falls from
+30.1 C to 29.8 C. The timer IRQ rate is 1.77 per second. RTC wake, Wi-Fi
+restoration, and service checks pass. No checked kernel fault occurs.
+
+The difference is 84.0 mA and 0.330 W. This estimates the combined Wi-Fi
+radio and PCIe-link share under these test conditions. It includes any
+other state change caused by disabling Wi-Fi. It does not isolate radio
+power from PCIe power. About 70 percent of the measured Wi-Fi-on power
+remains with Wi-Fi off. The remaining 0.778 W floor is still high.
+
+These are single ten-minute samples with the same signed kernel and
+driver. The start temperatures and voltages differ. A one-milliampere-hour
+charge-counter change affects a ten-minute estimate by about 6 mA.
+Repeat matched thirty-minute tests before treating the difference as an
+exact power budget. Raw results are in the ignored
+`build/night/power-diagnostic/power600/` directory.
+
+COPR test build
+[11623401](https://copr.fedorainfracloud.org/coprs/build/11623401) passes.
+The signed Wi-Fi 10 runtime RPM is installed from the custom test
+repository. The normal kernel image check and Wi-Fi RPM verification pass
+through reboot. Protection services, modem startup, and Wi-Fi pass.
+Temporary phase controls and the USB kernel log reader are removed.
+The source change is committed and pushed to the main COPR repository.
+
+## Last valid USB-free baseline
+
+The ten-minute test enters suspend-to-idle through logind. The RTC wakes
+the same boot after 599.626 seconds. Timekeeping is suspended for 597.954
+seconds. Both logind sleep notices pass. No early system wake is recorded.
+
+The charge counter falls by 44000 microampere-hours. This gives a coarse
+average of 264.2 mA and 1.064 W. The estimate includes preparation and
+resume. Battery temperature falls from 31.3 C to 28.6 C. Use matched tests
+before assigning a power change to one driver.
+
+The systemd setting is `SuspendState=freeze`. This selects suspend-to-idle.
+The kernel also advertises `mem`. This baseline does not test full
+suspend-to-RAM. Timekeeping suspension does not prove core, cluster, or
+whole-SoC power-down.
+
+The cycle adds 1637 ARM timer IRQs, or 2.73 per second. Accepted PSCI sleep
+entries stay at zero. The earlier entry and timer storm is absent. The
+RTC alarm event and IRQ each increase once. No checked UFS, Wi-Fi, modem,
+or camera fault occurs. Continuous userspace work does not explain the
+whole sleep interval.
+
+Evidence is in the ignored `build/night/sleep600-20261230/` directory.
+Keep raw device logs out of Git.
+
+## Wi-Fi-off resume fix
+
+The previous driver hangs when Wi-Fi is off before system sleep. A
+checked diagnostic RAM kernel and an authenticated USB kernel log reader
+identify endpoint `0000:01:00.0` callback `pci_pm_resume`. It starts and
+does not return. Other resume tasks wait for that device. The last driver
+message is `dhdpcie_resume_dev: Enter`.
+
+The GS101 resume helper assumes that the PCIe link stayed on during
+suspend-to-idle. The normal endpoint resume path can then access a link
+that was already off. The new driver records this state at suspend. It
+leaves the link off at resume. Normal Wi-Fi setup enables it after wake.
+The fix changes no interrupt mask or hardware power sequence.
+
+The local module builds for the exact kernel 20 ABI. Tests of the actual
+suspend and resume callbacks pass for GS101 and other platforms. They
+cover online and offline links, freeze and mem, reset state, and
+per-cycle cleanup. All six device, late, and no-IRQ phase tests pass with
+Wi-Fi on and off. Each test records its exact phase marker and restores
+its control and Wi-Fi state.
+
+The full diagnostic RTC test passes in 30.09 seconds. Timekeeping is
+suspended for 28.48 seconds. The installed-kernel RTC test passes in
+29.59 seconds, with 28.03 seconds of timekeeping suspension. Each alarm
+fires and is cleared. Wi-Fi reconnects. There are no failed services or
+checked kernel faults. USB is connected during these tests, so they do
+not measure battery power.
+
+Evidence is in `build/night/power-diagnostic/wifi10-local-summary.json`
+and `build/night/power-diagnostic/candidate-r3/`. Raw logs remain private.
+
+The first diagnostic phase attempt was invalid. Its helper wrote a
+newline to a kernel string parameter. The kernel kept the newline, so
+the phase comparison did not match. The attempt allowed full sleep
+without an RTC alarm. Power returned the desktop. Later tests write and
+verify exact parameter values without a newline. The invalid attempt
+provides no phase result.
+
+## Wi-Fi scan preparation
+
+Two later Wi-Fi-on RTC tests reject sleep before CPU idle. The first
+reports only an active scan wake lock. The second waits 65 seconds without
+SSH traffic before sleep. Both alarms are cleared, and the desktop
+returns. These attempts do not measure battery power.
+
+A separate local candidate completes pending scans in the PM notifier,
+before Linux freezes tasks. It uses the existing scan-cancel function.
+That function sends the firmware abort, reports scan completion, and
+releases the scan wake lock. The scan admission check rejects new GS101
+scans while the system-sleep flag is set. The module builds, and tests of
+the actual PM and scan admission functions pass.
+
+The first active-scan device test clears the scan wake lock. It still
+rejects sleep because receive and control wake locks remain active after
+firmware commands. The alarm is cleared, and Wi-Fi returns. This is an
+invalid power test. A revised candidate waits before task freeze for
+normal wake-lock expiry, with a two-second limit. It forces no unlock.
+Tests cover transient and persistent locks and confirm the bound. The revised active-scan test passes in 30.03 seconds, with 28.54 seconds
+of timekeeping suspension. RTC cleanup, Wi-Fi, and service checks pass.
+COPR build 11623465 passes. The signed Wi-Fi 11 runtime RPM is installed
+and verifies on the device. Normal boot validation is pending. The source
+change is committed and pushed to the main COPR repository.
+
+## Retained hardware candidates
+
+| Candidate | Evidence | Next check |
+| --- | --- | --- |
+| CPU and clusters | PSCI sleep entries fail. WFI fallback is active. | Qualify Google CPU preparation and firmware hints. |
+| Unused power domains | DPU, DISP, G3D, embedded G3D, HSI0, HSI2, PDP, DNS, G3AA, IPP, ITP, MCSC, GDC, TNR, BO, and TPU are on at sleep boundaries. CSI and MFC are off. | Test one complete unused leaf domain. |
+| Wi-Fi PCIe | The retained D0 link has no L1 substate. I/A support is missing from its device tree. | Check both endpoint capabilities and the owned controller sequence. |
+| Clocks and regulators | The running command line repeats `clk_ignore_unused` and `regulator_ignore_unused`. | Check active consumer references before removing either flag. |
+| Display and GPU | Display startup uses `pd_keep=1`. Late callbacks gate display clocks. GPU power-domain control remains incomplete. | Measure physical domain state and audit runtime power control. |
+| USB | Cable-free runtime state can remain active. | Check physical HSI0 state during USB-free sleep. |
+| Modem | Registration stays enabled. The baseline has no checked transport fault. | Read retained link state without cellular traffic. |
+
+The power-domain evidence comes from a read-only PMU module. It records
+samples at CPU PM callback boundaries during a successful 19.611-second
+RTC cycle. The largest gaps are consistent with WFI fallback. All CPU
+status bits and cluster status bits are on at these boundaries. These
+samples do not prove continuous hardware residence or watts per domain.
+USB is connected in this diagnostic cycle.
+
+The ACPM clock provider has rate operations but no enable or status
+operations. Its `hardware enable=Y` clock-summary field does not prove
+physical gating state. Use PMU status and the actual CMU gate registers
+through their owned drivers. Do not assign power from a virtual clock row.
+
+After the Wi-Fi-off RTC cycle, 71 actual `gout_*` gate rows have zero
+enable, prepare, and protection counts, with hardware enable `Y`. The
+GS101 clock source defines these gates without a critical flag. Fifteen
+have an individual ignore-unused flag. The global boot flag prevents
+normal unused-clock cleanup for the other gates too. This
+sample is taken after resume. It does not prove their state during sleep.
+
+The rows include eight camera input clocks, BO and TPU clocks, and USB,
+UFS, PCIe, display, and system bus clocks. The native camera sensors use
+input clocks 0, 1, and 3. Check consumer ownership and the complete parent
+tree before cleanup. A zero enable count does not prove that hardware
+does not need a bus or PHY clock.
+
+The clock flags come from vendor boot, the kernel device-tree handoff,
+and stock chosen properties. Changing only `boot/boot.cmdline` cannot
+remove them all. Remove flags only after display, USB, camera, GPU, UFS,
+and fabric consumers have correct clock and regulator references.
+
+## Google source checks
+
+The local source includes the Google CPU, local-domain, system, and
+power-mode code at revision
+`204078758737776959ecc85c527a00fd2cabb62f`.
+
+Google uses C2 hint 1, cluster power-down hint 2, and SICD hint 3. Per-core
+hint offsets are PMU `0x0860` through `0x087c`, with a stride of 4. Writes
+use `set_priv_reg()`. The imported Samsung header defines
+`SMC_CMD_PRIV_REG` as `0x82000504`. A direct MMIO write is not equivalent.
+The complete CPU sequence also uses the BID interrupt-controller block.
+Linux already has this core preparation code in `exynos-pmu.c`. The live
+device tree has the required `google,pmu-intr-gen-syscon` property.
+
+Google's `suspend_noirq` callback sets `system_suspended` without a state
+check. Linux calls this phase for freeze too. Thus this source does not
+prove that Google's normal CPU idle preparation runs in our
+suspend-to-idle path. Check the CPU and system paths before copying them.
+
+Linux has the same state-selection problem. Its no-IRQ callback sets
+`sys_insuspend=true`. The CPU PM entry callback then skips C2 preparation
+in freeze. A new read-only thirty-second RTC test passes. All eight
+largest-gap start samples show zero hints and CPU status bits of one.
+Some hints become one after resume during normal CPU idle. This supports
+the missing preparation in freeze. Boundary samples do not prove full
+hardware residence.
+
+The checked RAM candidate changes this condition behind the test option
+`exynos_pmu.gs101_s2idle_prepare=1`. It uses the existing preparation code
+for freeze and leaves mem behavior unchanged. The option is off by
+default. The kernel builds with exactly the same exported symbol table
+as kernel 20. Tests of the actual no-IRQ callbacks pass for default,
+freeze, mem, and resume. The boot image passes header and AVB checks and
+uses the builder ramdisk. RAM boot passes with the expected GNU build ID
+and the preparation option enabled. USB SSH, protection services, camera
+startup, and signed Wi-Fi 11 startup pass. The first RTC attempt stops in
+preflight because the helper compares a sysfs value with its display
+newline. No alarm is set and no sleep occurs. The corrected preflight
+passes. The corrected thirty-second RTC test passes in 30.283 seconds.
+Timekeeping is suspended for 28.153 seconds. The RTC event and IRQ each
+increase once. The alarm is cleared, and no system service fails.
+
+Each CPU records two accepted sleep entries. The earlier signed-kernel
+power pair records zero. The largest CPU PM gaps are 27.2 to 28.2 seconds.
+All gap starts are CPU PM entry events with C2 hint 1. Six or seven other
+CPU status bits are off at each start. The previous test has exit events
+with zero hints and all CPU status bits on. These boundary samples
+support the preparation fix. They do not measure continuous cluster
+residence or power per CPU. Cluster status bits still indicate on.
+
+Rejected entries also remain. Their deltas include normal idle before
+and after sleep. The reported accepted sleep time is only about one
+millisecond per CPU. This counter uses a local clock that stops during
+timekeeping suspension. Use the hardware counter gaps and whole-cycle
+`CLOCK_BOOTTIME` for elapsed time. The cycle adds 2353 ARM timer IRQs,
+including preparation and resume. USB is connected and charging, so
+this test provides no battery power result.
+
+The two-minute repeat also passes. The cycle lasts 119.598 seconds, with
+117.791 seconds of timekeeping suspension. Each CPU again records two
+accepted sleep entries. The largest CPU PM gaps are 116.9 to 117.8
+seconds. All gap starts have C2 hint 1. The cycle adds 1554 ARM timer
+IRQs. No checked Wi-Fi trap, UFS/PHY fault, kernel fault, or failed
+service occurs. The RTC alarm is cleared. The modem is registered at
+preflight. USB remains connected during this functional test.
+
+The read-only PMU test module is removed after these checks. The next
+test measures ten minutes of USB-free sleep with Wi-Fi on and the CPU
+preparation option enabled. The CPU source fix is still a RAM candidate.
+It is not installed in the persistent kernel. These tests keep the
+installed userdata and vendor boot images.
+
+Local domains require clock save and restore, the complete off and on
+sequences, parent links, and secure-state calls where required. GDC has
+79 save-table entries: 43 save/restore entries and 36 diagnostic reads.
+TNR has 101 entries and additional conditional off steps. A configuration
+bit write alone is incomplete. Use a proper `genpd` provider, bounded
+status checks, active consumer links, and safe error recovery.
+
+## Diagnostic commands
+
+Run these commands as root. They read the current state.
+
+```sh
+cat /sys/power/state
+cat /sys/power/mem_sleep
+systemd-analyze cat-config systemd/sleep.conf
+cat /proc/cmdline
+cat /sys/kernel/debug/wakeup_sources
+cat /proc/interrupts
+cat /proc/stat
+ps -eo pid,comm,stat,pcpu --sort=-pcpu | head -25
+cat /sys/kernel/debug/pm_genpd/pm_genpd_summary
+cat /sys/kernel/debug/clk/clk_summary
+cat /sys/kernel/debug/regulator/regulator_summary
+cat /sys/kernel/debug/pcie-gs101/status
+cat /sys/kernel/debug/pcie-gs101/l1ss
+cat /sys/kernel/debug/pcie-gs101-modem/status
+systemctl --failed --no-pager
+```
+
+Read CPU counters before and after one sleep cycle:
+
+```sh
+for state in /sys/devices/system/cpu/cpu[0-9]*/cpuidle/state*; do
+    printf '%s\n' "$state"
+    for name in name usage time rejected s2idle/usage s2idle/time; do
+        if test -f "$state/$name"; then
+            printf '%s=' "$name"
+            cat "$state/$name"
+        fi
+    done
+done
+```
+
+Use a checked RTC alarm for power tests. Disconnect USB and stop media.
+Keep the modem registered and all protection active. Record charge,
+voltage, temperature, and `CLOCK_BOOTTIME` before and after sleep. Send no
+SSH traffic during the interval. Verify both sleep notices, the same
+boot, RTC IRQ and event changes, and no early wake. Clear the alarm after
+resume. Allow the extra 60-second recovery wait before a manual restart.
+
+## Fix order
+
+1. Install signed kernel 21, Wi-Fi 11, and runtime 48. Verify a normal
+   boot and repeat RTC wake tests. The active-scan and CPU RAM tests pass.
+2. Measure the CPU fix in a matched USB-free power test.
+3. Test one complete unused leaf domain through `genpd`.
+4. Qualify Wi-Fi PCIe low-power states with channel-specific controls.
+5. Remove ignore-unused flags one at a time after consumer checks.
+6. Repeat each matched thirty-minute USB-free setting twice. Keep
+   temperature, voltage, modem registration, and protection comparable.
+
+Full suspend-to-RAM is a separate later experiment. Keep
+`SuspendState=freeze` until full system sleep passes Power and RTC wake,
+UFS, modem PCIe, Wi-Fi, and display resume checks. Do not use a new
+system-sleep mode as an untested power workaround.
+
+## Signed source checkpoint, 31 December 2026
+
+COPR commit `fb8d80a` contains the tested CPU preparation and Wi-Fi fixes.
+Commit `06ecb86` makes runtime 48 require kernel 21 and Wi-Fi 11. Both
+commits are pushed. The three main-repository builds pass:
+
+| Package | Release | COPR build |
+| --- | --- | --- |
+| Kernel | `7.3.0-21` | [11624047](https://copr.fedorainfracloud.org/coprs/build/11624047) |
+| Wi-Fi | `7.3.0-11` | [11624046](https://copr.fedorainfracloud.org/coprs/build/11624046) |
+| Runtime | `1.0-48` | [11624041](https://copr.fedorainfracloud.org/coprs/build/11624041) |
+
+Kernel 21 has the same 10975 exported symbol entries as kernel 20.
+The final CPU change uses the existing GS101 preparation for
+`PM_SUSPEND_TO_IDLE`. It keeps the full system-sleep and reboot paths.
+It has no diagnostic option or new register sequence. The build runs
+tests of the actual callbacks for freeze, mem, reboot, and hotplug.
+
+The builder now requires kernel 21 for boot and userdata. Future userdata
+images require runtime 48. The signed packages are installed. Normal boot passes with the strict
+installed-image check. Slot a is confirmed. Phosh, Wi-Fi, modem
+registration, camera setup, audio setup, and protection services pass.
+No system service fails. The original runtime kernel guard is restored.
+The first normal-boot RTC test passes in 30.038 seconds. Timekeeping
+is suspended for 28.319 seconds. Each CPU records two accepted sleep
+entries. The alarm is cleared, and Wi-Fi returns. USB is connected, so
+this test does not measure power. Longer repeats are in progress. The CPU power saving has not been measured.

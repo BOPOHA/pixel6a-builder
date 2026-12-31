@@ -75,5 +75,7 @@ still needs repair. One ten-minute USB-free sample gives about 1.06 W.
 This is a coarse whole-cycle estimate. Automatic suspend remains disabled.
 Partial driver support can affect this result. See the driver document for
 the remaining power and wake checks.
+See the [idle power investigation](docs/idle-power-investigation.md) for
+the measured sleep state, retained hardware candidates, and commands.
 See [development details](docs/development.md) for image settings,
 individual builds, cleanup, SSH access, and debug commands.

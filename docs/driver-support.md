@@ -4,6 +4,45 @@ See the [unattended review](unattended-driver-review.md) for the
 30 December 2026 device tests, RTC and GNSS fixes, and remaining work.
 The image checkpoints below keep their original package versions.
 
+## Persistent sleep fixes, 31 December 2026
+
+Signed kernel 21, Wi-Fi 11, and runtime 48 are installed. Normal boot
+passes with the installed-image check and confirmed slot a. Phosh,
+modem registration, Wi-Fi, camera setup, audio setup, and protection
+services pass. No system service fails. The temporary RAM kernel guard
+is replaced with the packaged installed-image check.
+
+The first normal-boot RTC test passes in 30.038 seconds. Each of the
+eight CPUs records two accepted sleep entries. The alarm is cleared,
+and Wi-Fi returns. USB is connected, so power saving remains unmeasured.
+Longer RTC repeats are in progress. Future images require these versions.
+
+## Matched sleep power tests, 31 December 2026
+
+Signed kernel 20 and Wi-Fi 10 pass both ten-minute USB-free RTC tests.
+
+| Wi-Fi setting | Average current | Average power | Timekeeping suspended |
+| --- | --- | --- | --- |
+| Off | 192.0 mA | 0.778 W | 598.51 seconds |
+| On | 276.0 mA | 1.108 W | 598.59 seconds |
+
+The difference is 84.0 mA and 0.330 W. About 0.778 W remains with Wi-Fi
+off. Both alarms fire and are cleared. Wi-Fi and service checks pass.
+There are no checked kernel faults. These are single gauge samples.
+Repeat longer matched tests before assigning an exact power budget.
+
+The revised scan preparation fix passes a requested-scan thirty-second
+RTC test. Signed Wi-Fi 11 from COPR build 11623465 is installed and
+verifies. Normal boot validation remains open. The power pair used Wi-Fi
+10 and does not measure a power change from the scan fix.
+
+The CPU source already contains GS101 preparation. Its no-IRQ callback
+skips that preparation in freeze. Read-only samples show zero hints and
+all CPU status bits on at the long sleep-gap start boundaries. A checked
+RAM image tests the existing preparation path for freeze behind an option
+that is off by default. The module ABI is unchanged. RAM boot and power
+validation remain open. Keep automatic suspend disabled.
+
 ## Ten-minute sleep power checkpoint
 
 On 30 December 2026, signed kernel 20, camera 25, runtime 47, and RTC 4
@@ -44,6 +83,33 @@ Package and kernel verification pass. No system service has failed.
 Next, audit retained device power and the GS101 PSCI entry prerequisites.
 Keep the tested protection, Wi-Fi D0, and modem settings. Test each safe
 candidate in a matched ten-minute pair. Keep automatic suspend disabled.
+See the [idle power investigation](idle-power-investigation.md) for the
+Wi-Fi-off resume fix, hardware-status tests, and diagnostic commands.
+
+## Wi-Fi resume fix, 31 December 2026
+
+Signed Wi-Fi 10 from COPR test build 11623401 fixes resume when Wi-Fi is
+already off before sleep. Six diagnostic phase tests pass with Wi-Fi on
+and off. Full RTC wake passes on the diagnostic kernel and installed
+kernel 20. The installed-kernel cycle takes 29.59 seconds. Wi-Fi reconnects,
+the alarm is cleared, and no services fail. The fix survives reboot.
+
+Two diagnostic Wi-Fi-on attempts reject sleep with an active scan wake
+lock. The scan preparation fix then passes an active-scan RTC test.
+Signed Wi-Fi 11 is installed and starts on the checked RAM kernel.
+Its normal installed-kernel boot check remains open.
+
+Matched USB-free ten-minute tests with signed Wi-Fi 10 give 192.0 mA
+with Wi-Fi off and 276.0 mA with Wi-Fi on. About 0.778 W remains with
+Wi-Fi off. These are single samples. Source changes are committed and pushed to the main COPR repository.
+
+The CPU preparation RAM test passes RTC wake after 30.283 seconds.
+Each CPU records two accepted sleep entries; the earlier power pair
+records zero. CPU PM gap starts now have C2 hint 1. A two-minute repeat
+also passes RTC wake and records accepted entries on all eight CPUs.
+No checked Wi-Fi, UFS/PHY, or kernel fault occurs. USB-free power
+measurement remains open. The CPU change is not yet installed in the
+persistent kernel.
 
 ## Latest signed-package tests
 
