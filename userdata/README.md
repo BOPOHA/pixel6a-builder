@@ -15,7 +15,7 @@ signed RPM packages. It copies `system-config/` into that root. Its fixed
 work path is `build/userdata/`. It does not create boot or vendor images.
 `make` and `make build` select all three image targets.
 
-`pixel6a-runtime >= 1.0-54` supplies hardware settings and service presets.
+`pixel6a-runtime >= 1.0-55` supplies hardware settings and service presets.
 Its dependencies select boot support, the drivers, the audio stack, the
 H.264 decoder, and Phosh GDK. The builder applies the RPM presets.
 `system-config/` contains image and desktop preferences.

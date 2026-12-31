@@ -540,3 +540,17 @@ For a CPU idle trial, sample `cpu*/cpuidle/state*/s2idle/usage` and
 and `time` counters do not include these suspend entries. Read timer
 interrupt changes as well. A visible desktop after wake does not qualify
 sleep power. Do not use an automatic reboot timer during a watched test.
+
+## Current power work
+
+The builder requires runtime 55. Its power service includes the unused
+TPU domain with GDC, MCSC, BO, G3AA, and TNR. The driver RPM owns the
+public power sequence. Runtime owns startup and rollback. No private
+firmware, test module, or local device record is an image build input.
+
+The latest complete USB-free test measures 119.99 mA / 488.28 mW.
+The target is 20 to 50 mA. Functional tests with USB connected do not
+measure battery power. See [the current checks](driver-support.md#kernel-25-ram-and-tpu-checks).
+A fresh ACPM query reports MIF at 421 MHz while the clock framework shows
+a cached 2.028 GHz. No memory frequency policy is added. SICD, MIF sleep,
+and the AoC memory-request path remain implementation work.

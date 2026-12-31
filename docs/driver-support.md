@@ -2649,15 +2649,20 @@ regulator_ignore_unused flags. All seven bound GS101 CMU devices have a
 sysreg property. No CMU sysreg lookup error is logged. Native clock code
 already programs DRCG for these providers. Do not duplicate its writes.
 
-The memory clock reports 2.028 GHz. Only the GPU has a devfreq device.
+The clock framework reports a cached MIF rate of 2.028 GHz. A fresh
+request through the existing ACPM owner returns 421 MHz on kernel 25.
+The private module stays disabled. No frequency is written. Its
+parameters show zero apply and restore counts. The module is removed
+before the two-minute RTC check. Only the GPU has a devfreq device.
 Pinned stock GS101 source a9b5edb4a1af922091683feff8f7804ec6986aea,
 dts/gs101.dtsi, sets MIF suspend and minimum rates to 421 MHz. Its reboot
 rate is 1.014 GHz. These are source values, not measured power savings.
 A private, default-off module is prepared to test those rates through the
 existing ACPM clock owner during suspend_late. It restores the saved rate
 in resume_early or after a failed request. Nine failure and recovery cases
-and ARM64 module compilation pass. Device validation remains. No memory
-frequency policy is added to the normal image.
+and ARM64 module compilation pass. The fresh 421 MHz reply removes the
+reason for this rate-change test. It does not measure the memory rate
+during sleep. No memory frequency policy is added to the normal image.
 
 The exact stock modem conversion function confirms status 22 maps to
 RIL status 6, REQUEST_NOT_SUPPORTED. The table identity prefix passes
@@ -2668,6 +2673,58 @@ No packet format or firmware command is changed.
 COPR build 11634284 succeeds. Kernel 25 RPM signatures, all 10975 exported
 symbol versions, all 3065 DT properties, boot header, AVB hash, and our
 ramdisk check pass. The checked diagnostic RAM image also sets
-rd.pixel6a.ram=1. Its device test remains. The flashed checkpoint stays at
+rd.pixel6a.ram=1. Its device checks pass below. The flashed checkpoint stays at
 kernel 24. The latest complete USB-free result remains 119.99 mA and
 488.28 mW. The target remains 20 to 50 mA.
+
+## Kernel 25 RAM and TPU checks
+
+Kernel 25 passes thirty-second and two-minute RTC wake tests. The cycles
+last 30.028 and 119.967 seconds. Timekeeping is suspended for 23.653 and
+113.452 seconds. Both alarms clear. Wi-Fi and modem registration return.
+All five existing unused domains restore context and return to off.
+CPU 7 hotplug and native front/main camera capture pass after wake.
+The modem trace records no receive event in these RTC cycles. This does
+not explain the earlier CP wake. USB is connected, so no battery power
+value is assigned.
+
+IPC_STATS format 2 reports six valid ring channels. The nine single-slot
+channels report individual EINVAL errors. They are not treated as idle.
+The reader does not stop before later valid channels. A quiet snapshot
+is not a SICD entry guard. Stock is_acpm_ipc_flushed checks channel 0.
+A complete native entry path still needs exclusion of new transfers.
+
+The temporary RAM guard was copied without executable permission. This
+stopped RTC startup and left the system clock behind the RPM signatures.
+The guard mode is corrected. RTC restores the clock, and the signature
+checks pass. Existing display hardware passes its completion checks.
+The temporary unit override is removed. No normal image setting changes
+for this test repair. The standard guard remains available for recovery.
+
+The private TPU provider uses the complete public GS101 table. It saves
+36 registers and checks PLL lock in the stock order. Six controlled power
+cycles pass. Both cameras capture three buffers with TPU off. Thirty-second
+and two-minute RTC repeats pass with all six domains off. Each domain
+restores context and returns to off after wake. The two-minute cycle lasts
+119.769 seconds, with 113.456 seconds of timekeeping suspension. The test
+restores TPU to on before it exits. No TPU power saving is measured.
+
+COPR commit fd4a83d adds power 6 and runtime 55. Power callbacks pass all
+local failure and restoration checks. All six ARM64 modules build with
+W=1. The text sections for the previous five modules are unchanged.
+Runtime passes 25 startup and rollback tests. COPR builds 11634432 and
+11634433 succeed. RPM signature checks pass on the host and the phone.
+Signed kernel 25, power 6, and runtime 55 are installed. The standard
+kernel check is restored. Normal startup still needs the tested boot
+image and a reboot. The current RAM session has the previous power
+modules in memory.
+The builder now requires runtime 55 for TPU startup. The latest valid
+USB-free result remains 119.99 mA / 488.28 mW. The target is 20 to 50 mA.
+
+The private ACPM transfer guard passes 400000 concurrent test attempts.
+Its wrapper clears the active count after success and six error results.
+ASan and UBSan checks pass. The ARM64 object builds with W=1. The existing
+inner transfer function is unchanged. No SICD entry caller is added.
+This is a local source check, not a device test or a power saving. Queue
+validation, hardware readiness, entry rollback, and first-exit release
+still need the complete system-idle path.
