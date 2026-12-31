@@ -1,11 +1,54 @@
 # Idle power investigation
 
-Updated on 31 December 2026. The latest USB-free pair uses the exact
-WLAN I/A RAM image, signed Wi-Fi 12, camera 25, runtime 53, power 5,
-and RTC 4. WLAN L1 on uses 0.486 W. L1 off uses 0.772 W. Both
-ten-minute tests pass. All five unused domains restore context and return
-to off. See the WLAN L1 power pair below. The older measurements keep
-their original package versions.
+Updated on 31 December 2026. The target is 20 to 50 mA in suspend.
+The latest complete USB-free RTC test lasts thirty minutes. It measures
+119.99 mA / 488.28 mW with the checked CPD RAM kernel. Clusters 1 and 2
+record almost the full interval in power-down. The ARM timer rate is
+0.738 interrupts per second. The result does not meet the target.
+
+SoC, MIF, and SLC sleep counters remain zero. The AoC MIF request has
+no recorded release. Complete SICD preparation and memory-request
+ownership are the next source checks. These facts do not assign a power
+value to one component. Keep SuspendState=freeze during qualification.
+
+Signed kernel 24, modem 18, AoC 4, and modem tools 3 are installed.
+The phone still runs the earlier RAM kernel and loaded drivers. The new
+signed boot images pass local checks. RAM and normal boot tests remain.
+The older measurements below keep their original package versions.
+
+## Signed thirty-minute attempt, 31 December 2026
+
+The normal signed kernel 22 test starts at 14:10 UTC with runtime 54,
+Wi-Fi 12, power 5, camera 25, and RTC 4. USB is disconnected. WLAN L1
+is enabled, and modem L1 is disabled. The modem remains registered.
+The phone wakes at 14:18 UTC, before the thirty-minute RTC alarm.
+
+The recorded cycle lasts 476.713 seconds. Timekeeping is suspended for
+475.274 seconds, or 99.7 percent of the cycle. The modem sleep handshake
+passes in 32 ms. The kernel then records a real CP-to-AP wake signal.
+The CP wake IRQ increases by three. The Power IRQ and RTC alarm count
+do not increase. The saved log does not identify the modem message.
+Do not treat the wake as a proven firmware fault or mask its IRQ.
+
+The charge counter drops by 20000 microampere-hours. The mean voltage
+is 4.042343 V. The shorter interval gives a provisional whole-cycle
+estimate of 151.0 mA / 0.611 W. Temperature changes from 26.8 to 25.5 C.
+This is not a completed thirty-minute power test. The helper rejects
+its RTC and duration checks and leaves the qualified power fields empty.
+The earlier complete ten-minute WLAN L1-on sample remains 119.9 mA /
+0.486 W. Do not combine these samples into a matched comparison.
+
+The ARM timer IRQ rate is 2.404 per second. No checked kernel, Wi-Fi,
+UFS, or PHY fault occurs. All five power domains restore context and
+return to off. Wi-Fi and modem registration pass after wake. Protection
+services and Phosh remain active. Front and main cameras each deliver
+three native buffers. The alarm is cleared. The failed test unit is
+cleared after its record is saved. No normal service fails.
+
+Next, identify the modem wake event through the existing driver owner.
+Keep normal network wake support. A separate read-only cluster observer
+is ready for a RAM test. It has not run on the phone. The cluster and
+AoC power contributions still need measurement.
 
 ## Signed WLAN startup and firmware counters, 31 December 2026
 
@@ -774,3 +817,287 @@ boot and automatic startup still need Fastboot. The separate read-only
 firmware diagnostic is ready for RAM boot after that physical step.
 The remaining 0.486 W needs CPU, cluster, MIF, and SoC residency evidence
 and longer matched power tests. No final standby power claim is made.
+
+## Read-only cluster RTC test, 31 December 2026
+
+A private RAM kernel adds a read-only observer to the existing PMU
+owner. It has no CPD power-control write or new register mapping. All
+9423 exported core symbols and all 3065 DT properties match signed
+kernel 22. It uses this builder's boot ramdisk. Header version 4,
+legacy LZ4 data, and the AVB SHA-256 checks pass.
+
+The first helper starts before camera startup finishes and stops in
+preflight. No alarm or suspend sample is produced. The retry waits for
+camera, audio, and power-domain startup. Its two-minute RTC test passes.
+The cycle lasts 120.180 seconds. Timekeeping is suspended for 118.112
+seconds. The alarm clears, Wi-Fi returns, and the boot ID stays the same.
+Both cameras then deliver three native buffers. No system service fails.
+USB stays connected. This test does not measure battery power.
+
+All eight cores record 118.596 to 118.851 seconds of completed firmware
+power-down ticks. Cluster counters do not advance. The observer does
+not request CPD. Its event-timer ready count increases by 68 and 66 for
+clusters 1 and 2. The framework-timer count increases by 63 and 60.
+Thus the current event timer permits five and six extra entries.
+Normal `cpuidle_enter()` updates the framework deadline. The separate
+`enter_s2idle_proper()` path does not. Use a current deadline in the CPD
+implementation. These counters include awake preparation and resume;
+they do not assign cluster power or continuous sleep residence.
+
+The next CPD change needs shared last-entry and first-exit state,
+current per-CPU deadlines, peer status checks, CPU hotplug and reboot
+handling, and complete failed-entry rollback. Keep cluster 0 excluded.
+Use the empty Linux cluster tables from the verified GS101 source.
+Do not copy the separate firmware sequences or add SICD in the same
+change. No CPD power-control change is published or made persistent.
+
+Normal reboot returns to signed kernel 22. The packaged kernel check
+is restored. Modem registration, Phosh, Wi-Fi, protection services, and
+all five unused-domain startup checks pass. No system service fails.
+The private kernel diagnostics are absent. No partition is flashed.
+
+## Private CPD prepare candidate, 31 December 2026
+
+The next RAM candidate implements cluster power-down in the existing
+GS101 PMU owner. It is off by default. Clusters 1 and 2 use a 10 ms
+target and current event deadlines. Cluster 0 stays excluded. Shared
+state handles the last entry, first exit, CPU hotplug, and failed-entry
+rollback. Reboot and panic stop new entries. Setup finishes before CPU
+PM notifier registration. The full `mem` path stays separate.
+
+The actual PMU sequence passes 161 local error and restoration cases.
+The shared state passes 29 cases. ASan, UBSan, the ARM object with W=1,
+and the full kernel build pass. All 9423 core export checks and 3065 DT
+property checks match signed kernel 22. The boot image uses our ramdisk.
+Header 4, legacy LZ4, and AVB SHA-256 checks pass. No device CPD result
+or power saving is claimed. No CPD change is published or persistent.
+
+The RTC helper uses the existing ModemManager SIT owner. It records
+bounded command metadata and restores INFO logging after the test.
+The modem ACK chain is ordered on its success path. Its generic terse
+layer can continue after an error, and the sleep context has a timeout.
+Capture the actual ACK and wake sequence before changing modem policy.
+
+## CPD first RAM boot and clock correction, 31 December 2026
+
+The first CPD RAM image boots. Startup completes with no failed services.
+Firmware cluster 1 count increases from 1035 to 1182. Cluster 2 count
+increases from 1331 to 1505. The shared request and first-exit counters
+remain balanced. Hardware, rollback, and notifier errors stay at zero.
+These are awake startup observations. They establish cluster power-down
+function. They do not establish suspend power.
+
+A later review finds timekeeping warnings in the earlier read-only
+observer RTC log. Its ktime_get_ns() call ran after timekeeping stopped.
+The earlier functional result must retain this warning. The next CPD
+image uses ktime_get_mono_fast_ns(). This API uses a fixed clock snapshot
+while timekeeping is suspended. The correction builds and passes the
+ARM object, kernel export, DT property, boot-header, and AVB checks.
+Its two-minute RTC device test is pending Fastboot.
+
+The private guard accepts only the two exact CPD image hashes and build
+notes, plus the installed signed image. No unknown image is accepted.
+No partition is flashed. No CPD change is published or persistent.
+
+## Corrected CPD sleep test, 31 December 2026
+
+The corrected RAM image runs with USB connected. The requested 120-second
+RTC test wakes after 66.590 seconds. Timekeeping stays suspended for
+64.683 seconds. The CP-to-AP wake IRQ increases by three. The RTC and
+Power-key IRQ counters do not increase. The alarm clears after resume.
+
+Firmware cluster 1 records 44 completed power-downs and 65.109 seconds.
+Cluster 2 records 42 completed power-downs and 65.105 seconds. Shared
+requests and first exits stay balanced. Hardware and rollback errors
+stay at zero. No new timekeeping warning occurs. Both cameras deliver
+three native buffers after wake. Wi-Fi and all five domain checks pass.
+This proves CPD sleep function. The full RTC interval remains unqualified.
+USB is connected, so this test does not measure battery power.
+
+The existing SIT owner records a successful indication-filter response
+and screen-state response status 22 before sleep and after wake. It
+records no unsolicited SIT indication in this interval. This does not
+identify the wake source on other modem channels. The screen command
+format and status need source checks before a policy change.
+
+The manager cancels its authorization token during cleanup. Neither
+quick resume nor scan startup creates a new token. Thus logging changes
+fail after resume with Operation was cancelled. The daemon remains
+active with no restart. A source fix is needed; no modem reset is used.
+No CPD power change is published or persistent.
+
+## Full CPD RTC interval, 31 December 2026
+
+The next 120-second RTC test passes on the same RAM kernel. The cycle
+lasts 119.728 seconds. Timekeeping stays suspended for 118.077 seconds.
+Cluster 1 records 118.554 seconds of completed power-down. Cluster 2
+records 118.459 seconds. Shared requests and first exits stay balanced.
+Hardware and rollback errors stay at zero. The alarm clears, Wi-Fi
+returns, and the boot ID stays the same. Both cameras deliver native
+buffers after wake. CPU 7 passes one offline and online cycle with
+restoration checks. All five domain and protection checks pass.
+
+The existing DEBUG logger is used because the unfixed manager rejects
+new logging requests after sleep. The authorization fix passes 600
+cleanup and resume cycles with the real GLib library under ASan and
+UBSan. COPR build 11634058 used an old source commit and built release 2.
+Corrected build 11634129 builds release 3 from the main branch.
+Device validation of that package is pending.
+
+USB stays connected. No battery power result is assigned to this test.
+The third short RTC repeat is in progress. CPD is not yet persistent.
+
+## CPD repeat and source build status, 31 December 2026
+
+The third RTC test passes. The cycle lasts 119.654 seconds, with
+118.052 seconds of timekeeping suspension. Cluster 1 records
+118.435 seconds of completed power-down. Cluster 2 records
+118.331 seconds. Shared state and hardware error checks pass.
+
+CPD source commit d00af3d starts COPR kernel build 11634119. Its source
+RPM is release 23. The manager authorization source is commit 64822ef.
+The first manager build 11634058 uses an old COPR commit and produces
+release 2. It does not contain the fix. The package source branch is
+changed to main. Corrected build 11634129 must produce release 3.
+
+A thirty-minute USB-free CPD test starts at about 16:09:45 UTC. The
+RTC alarm will wake it. No SSH traffic is sent during the sleep window.
+The result is pending. No CPD battery saving is claimed yet.
+
+## Signed builds and next diagnostics, 31 December 2026
+
+Kernel build 11634119 and modem tools build 11634129 succeed. The downloaded
+RPMs are kernel release 23 and modem tools release 3. Their signatures and
+digests pass with the known COPR public key in a separate RPM database.
+All 10975 entries in the kernel Module.symvers and 3065 DT properties
+match signed kernel 22. The new boot image uses our existing ramdisk.
+Header 4, OS 17.0.0, patch level 2026-12, legacy LZ4, and AVB checks pass.
+The image is ready for normal-boot validation. It is not yet flashed.
+
+Source commit e21ae31 adds a default-off CP receive trace and an AoC timed
+read correction. Modem build 11634153 must produce release 18. AoC build
+11634152 must produce release 4. Both package sources now use main.
+The CP trace records at most 16 receive headers after a real wake IRQ.
+It uses the existing packet owner. It records no packet payload. It does
+not prove that each later packet caused the IRQ. The ARM module build,
+234 import checks, and bounded-helper tests pass. Device tests are pending.
+Keep this trace off during a battery power test.
+
+The AoC correction rejects a failed timed read with EAGAIN. It preserves
+the active-reader cleanup. Sixteen actual wrapper cases and the ARM
+object build pass. This does not explain the FF1 reply mismatch. No
+additional FF1 query, AoC reset, or firmware command is added.
+
+## SICD source audit, 31 December 2026
+
+The exact source is Google soc/gs revision
+204078758737776959ecc85c527a00fd2cabb62f. In the Linux branch of
+flexpmu_cal_system_gs101.h, enter_sicd and save_sicd are empty. The normal
+exit clears two PMU wake-mask registers and two interrupt-controller
+pending groups. The early-wake path adds a system-control bit clear and
+one further pending-group clear. These are source facts, not device tests.
+
+The stock caller also checks all CPU timers, shared cluster state,
+registered idle IPs, and ACPM transfer completion. It calls SICD notifiers
+before entry. It sets the wake masks after the firmware hint. Porting
+only hint 3 would omit these checks and the first-exit cleanup.
+
+The native ACPM owner uses mutexes for transfer and receive paths. Do
+not send an ACPM request from the CPU PM notifier with IRQs disabled.
+A future entry guard must use the owner state and exclude a concurrent
+transfer. A read-only queue snapshot can find outstanding transactions.
+It cannot, by itself, prove that entry is safe. The timeout path currently
+retains a sequence slot. Its effect on a future idle guard needs tests.
+
+The firmware-only ACPM_FRAMEWORK branch is separate. Do not copy its
+system sequences into Linux. Keep SuspendState=freeze. No SICD register
+write or full mem experiment is part of this checkpoint.
+
+
+## Remaining SICD integration checks
+
+The native PCIe port removed the stock idle-IP registration and updates
+in patch 0058. The imported power-on path previously marked the controller
+busy. The power-off and failure paths marked it idle. Thus a future SICD
+provider must restore explicit ownership. It must not infer that every
+unregistered peripheral is idle. WLAN L1 is not the same as controller
+power-off. Its SICD support needs a separate source and device check.
+
+A private ACPM queue diagnostic now builds for ARM. Fourteen actual
+snapshot cases pass with ASan and UBSan. It reads indices and outstanding
+slots through the current owner, with three bounded attempts. It exposes
+no address or payload. It sends no command. It is not published or
+installed. Its snapshots are independent per channel. A stable quiet
+snapshot does not exclude a later transfer and is not an entry guard.
+
+
+## Latest build confirmation
+
+Modem build 11634153 and AoC build 11634152 succeed. AoC release 4
+downloads and passes the signature check. The modem RPM download is
+pending. No device update occurs during the thirty-minute power test.
+
+
+## Published firmware diagnostics
+
+Source commit e1d392d packages the read-only ACPM residency and queue
+readers in kernel release 24. The firmware format has 39 cases and 50000
+bounds cases. The queue reader has 14 actual cases. The ARM object builds.
+The public patch matches all four checked source files. The reader stays
+off by default. It sends no IPC and adds no SICD entry or reset.
+
+Modem release 18 and AoC release 4 download and pass signature checks.
+The signed kernel 23 boot image is ready. No new RPM or boot image is
+installed during the current thirty-minute CPD power test.
+
+
+## Thirty-minute CPD power result and target
+
+The USB-free RTC test passes. The cycle is 1800.140 seconds. Timekeeping
+stays suspended for 1798.554 seconds. The charge counter drops by 60000
+microampere-hours. Mean voltage is 4.0693 V. Average current is 119.99 mA
+and average power is 488.28 mW. Temperature changes from 27.1 to 25.3 C.
+The target is 20 to 50 mA. This result does not meet that target.
+
+Cluster 1 completes 50 power-downs and 1799.044 seconds. Cluster 2
+completes 48 and 1798.874 seconds. Hardware, rollback, and notifier errors
+stay at zero. The ARM timer rate is 0.738 interrupts per second. All five
+local domains restore context and return to off. The RTC alarm clears,
+Wi-Fi returns, and the boot ID stays the same.
+
+All SoC mode, MIF sleep, and SLC sleep counters remain zero. The AoC MIF
+request has one assertion and no release. The completed CPD sample is
+close to the earlier 119.93 mA WLAN L1 sample. This is not a matched CPD
+A/B pair, so it does not prove a zero CPD contribution. It gives no clear
+power saving. The main next target is the missing system-idle and MIF
+path. Do not assign an unmeasured power value to AoC or another block.
+
+The existing SIT owner records screen-state response status 22 before
+and after sleep. A signal-strength indication appears after resume in
+the saved metadata. Its timestamp is unavailable. It is not a proven
+cause of the CP wake IRQ. The new bounded receive trace still needs a
+normal reboot before it can run. The manager authorization fix is not
+yet loaded. No cellular data or speed test is used.
+
+
+## Signed update and complete initialization audit
+
+Kernel 24, modem 18, AoC 4, and modem tools 3 pass signature checks and
+local installation. The device still runs the earlier private RAM kernel.
+A temporary exact-image guard retains that kernel and the checked kernel
+22 recovery image. Restore the standard packaged guard after a verified
+signed normal boot. No driver reload, modem reset, or partition flash is
+part of the RPM installation.
+
+The signed kernel 24 normal and diagnostic images pass header, ramdisk,
+LZ4, AVB, symbol CRC, and DT checks. The diagnostic image enables the
+read-only ACPM counters and bounded modem wake trace. The normal image
+leaves both diagnostics off. RAM and normal boot tests remain.
+
+The stock pmucal_system_init path executes 93 initialization entries
+before system idle. Most entries control clocks or dynamic clock gating
+outside the PMU. Some belong to CPU clusters, memory, display, and local
+power domains. A complete port must check their present state and native
+owner. Do not apply this table as unowned register writes. Do not read a
+powered-off domain through a separate mapping. These source findings do
+not establish the power use of an individual clock or domain.
