@@ -1141,3 +1141,43 @@ The public IPC format correction is source commit 77ff369. COPR build
 IPC diagnostic error report. Fifteen local cases, ARM compilation, and
 patch replay pass. Its device test remains. Keep signed kernel 24 as the
 current tested checkpoint until the next candidate passes.
+
+
+## Normal boot wake and clock audit
+
+Signed kernel 24 passes a 30.131-second RTC cycle after the boot_a flash.
+Timekeeping is suspended for 28.448 seconds. The alarm clears. Wi-Fi,
+modem registration, the five unused domains, and protection services pass.
+ModemManager logging returns to INFO. No failed unit remains. USB is
+connected. This is a functional check, not a battery power measurement.
+
+The awake clock audit reads 701 clocks. Of these, 265 report hardware
+enabled with an enable count of zero. This includes clocks without a
+disable operation. The count does not prove that all 265 can be disabled.
+The active command line contains three clk_ignore_unused flags and two
+regulator_ignore_unused flags. All seven bound GS101 CMU devices have a
+sysreg property. No CMU sysreg lookup error is logged. Native clock code
+already programs DRCG for these providers. Do not duplicate its writes.
+
+The memory clock reports 2.028 GHz. Only the GPU has a devfreq device.
+Pinned stock GS101 source a9b5edb4a1af922091683feff8f7804ec6986aea,
+dts/gs101.dtsi, sets MIF suspend and minimum rates to 421 MHz. Its reboot
+rate is 1.014 GHz. These are source values, not measured power savings.
+A private, default-off module is prepared to test those rates through the
+existing ACPM clock owner during suspend_late. It restores the saved rate
+in resume_early or after a failed request. Nine failure and recovery cases
+and ARM64 module compilation pass. Device validation remains. No memory
+frequency policy is added to the normal image.
+
+The exact stock modem conversion function confirms status 22 maps to
+RIL status 6, REQUEST_NOT_SUPPORTED. The table identity prefix passes
+all 18 checks. The screen-state request layout matches the stock builder.
+The unsupported request is separate from the unresolved CP wake cause.
+No packet format or firmware command is changed.
+
+COPR build 11634284 succeeds. Kernel 25 RPM signatures, all 10975 exported
+symbol versions, all 3065 DT properties, boot header, AVB hash, and our
+ramdisk check pass. The checked diagnostic RAM image also sets
+rd.pixel6a.ram=1. Its device test remains. The flashed checkpoint stays at
+kernel 24. The latest complete USB-free result remains 119.99 mA and
+488.28 mW. The target remains 20 to 50 mA.
