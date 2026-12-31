@@ -4,6 +4,32 @@ See the [unattended review](unattended-driver-review.md) for the
 30 December 2026 device tests, RTC and GNSS fixes, and remaining work.
 The image checkpoints below keep their original package versions.
 
+## Signed WLAN checkpoint, 31 December 2026
+
+Signed kernel 22, Wi-Fi 12, runtime 54, and power 5 pass normal boot.
+Kernel and slot checks pass. WLAN-only L1 starts automatically and the
+driver reports L1.2. Modem L1 stays off, with zero L1 sequence counts.
+Phosh, Wi-Fi, modem registration, and protection services pass. All five
+unused domains are off. No system service fails. The original packaged
+kernel guard is restored. No userdata or vendor image is flashed.
+
+The signed thirty-second RTC test passes with 28.261 seconds of
+timekeeping suspended. The alarm clears, Wi-Fi returns, and all five
+domains restore context. WLAN L1 remains enabled. Modem L1 stays off.
+USB is connected. This test confirms function, not battery power.
+
+The earlier matched USB-free RAM pair measures 0.486 W with WLAN L1 on
+and 0.772 W with it off. The 0.286 W saving is a single ten-minute pair.
+Repeat longer matched tests before the final power budget.
+
+A separate read-only ACPM RAM diagnostic passes a two-minute RTC wake.
+Each core records about 119 seconds of completed firmware power-down
+time. Cluster counters do not advance. SoC and MIF sleep records remain
+zero. An AoC MIF assertion has no recorded release at either boundary.
+Cluster preparation and AoC memory requests are the next source checks.
+USB stays connected for this diagnostic. It does not measure power.
+The private diagnostic is absent after the signed normal boot.
+
 ## WLAN L1 RAM test, 31 December 2026
 
 Signed Wi-Fi 12 adds a WLAN-only selector for experimental L1 control.

@@ -7,6 +7,53 @@ ten-minute tests pass. All five unused domains restore context and return
 to off. See the WLAN L1 power pair below. The older measurements keep
 their original package versions.
 
+## Signed WLAN startup and firmware counters, 31 December 2026
+
+Signed kernel 22 is flashed to boot_a. Runtime 54 selects WLAN-only L1
+after normal boot. The driver reports L1.2. Modem L1 remains off, with
+zero L1 sequence counts. The installed kernel and slot checks pass.
+Phosh, Wi-Fi, modem registration, protection services, and all five
+domain startup checks pass. No system service fails. The original
+packaged kernel guard is restored. No userdata or vendor image is flashed.
+The WLAN power measurement above uses the earlier matched RAM pair.
+It is not a new power measurement of the signed image.
+
+The signed thirty-second RTC test lasts 29.903 seconds. Timekeeping is
+suspended for 28.261 seconds. The same-boot alarm wake passes, the alarm
+clears, and Wi-Fi returns. All five domain contexts restore and return
+to off. WLAN L1 stays enabled and modem L1 stays disabled. Protection
+and service checks pass again. USB stays connected for this functional test.
+
+A separate private ACPM RAM diagnostic confirms the public firmware
+buffer formats. It uses the existing SRAM owner and adds no register
+write, mailbox command, IPC payload read, or background task. All three
+root-only files pass device reads. The diagnostic is absent after normal
+boot. It is not included in the signed kernel RPM.
+
+The two-minute RTC cycle lasts 120.221 seconds. Timekeeping is suspended
+for 118.481 seconds. The same-boot alarm wake passes, the alarm clears,
+and Wi-Fi returns. All five domains restore their complete context and
+return to off. USB stays connected. This test does not measure battery power.
+
+At 49,152,000 firmware ticks per second, each core records about 119
+seconds of completed power-down time. Cluster counters do not advance.
+All SoC, MIF, and SLC sleep records remain zero. The AoC MIF request has
+one assertion and no recorded release at both boundaries. The GSA request
+has a recorded release. FlexPMU AP and MIF sleep counters remain zero.
+These results identify cluster preparation and the AoC memory request
+as the next source checks. They do not assign a watt value to either.
+
+The active AoC firmware node explicitly sets force-vnom to zero. A
+missing-property concern in the imported driver does not explain this
+phone's current power. The meaning and stock default of the separate
+VoLTE MIF-release parameter still require source review. No AoC reload,
+modem reset, or memory-vote write is used.
+
+The earlier thirty-second diagnostic woke early after a CP-to-AP GPIO
+wake. Its RTC pass check fails correctly. The later two-minute test
+reaches RTC wake normally. Preserve both records. Keep freeze and all
+protection services active during the next cluster and memory-vote tests.
+
 ## Signed TNR startup, 31 December 2026
 
 Signed power 5 and runtime 53 pass normal boot with kernel 21 and Wi-Fi
