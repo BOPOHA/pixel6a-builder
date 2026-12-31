@@ -2,18 +2,24 @@
 
 Updated on 31 December 2026. The power pair uses signed kernel 20,
 Wi-Fi 10, camera 25, runtime 47, and RTC 4. Kernel 21, Wi-Fi 11, and
-runtime 48 are now built from the main COPR source. Normal boot passes.
-RTC checks on this checkpoint are in progress.
+runtime 50 are built from the main COPR source. Normal boot and short RTC
+checks pass with signed power 2. The ten-minute repeat is in progress.
 
 ## Current results
 
 | Item | Result | Open work |
 | --- | --- | --- |
-| Wi-Fi-off resume | Fixed. All six device, late, and no-IRQ phase tests pass with Wi-Fi on and off. Full RTC wake passes on the diagnostic and installed kernels. | The source is published. Verify the new signed package checkpoint. |
-| Wi-Fi-on sleep entry | Two earlier diagnostic tests reject sleep with an active scan wake lock. The new signed-driver ten-minute test passes. | The active-scan RTC test passes. Repeat on the new signed checkpoint. |
-| Sleep power | Matched ten-minute tests give 192.0 mA / 0.778 W with Wi-Fi off and 276.0 mA / 1.108 W with Wi-Fi on. | Reduce the remaining SoC power and qualify Wi-Fi PCIe low-power states. |
-| CPU deep idle | Thirty-second and two-minute CPU preparation RAM tests record two accepted sleep entries on each CPU. RTC wake passes. | Repeat wake tests and measure USB-free power. |
-| SoC power domains | Many unused domains stay on at sleep boundaries. | Qualify complete power control for one unused leaf domain. |
+| Wi-Fi-off resume | Signed Wi-Fi 11 passes normal boot and RTC wake with Wi-Fi on and off. | Test connected PCIe low-power states. |
+| Wi-Fi-on sleep entry | Scan preparation and bounded wake-lock expiry pass. Signed startup and a ten-minute RTC repeat pass. | Repeat matched USB-free power tests. |
+| Sleep power | The earlier kernel 20 pair gives 192.0 mA / 0.778 W with Wi-Fi off and 276.0 mA / 1.108 W with Wi-Fi on. | Measure the CPU and local-domain fixes separately. |
+| CPU deep idle | Signed kernel 21 prepares each CPU for freeze. All eight CPUs record accepted sleep entries. Normal boot and RTC repeats pass. | Measure savings and qualify the separate last-core cluster sequence. |
+| Unused GDC | Signed power 1 and runtime 49 keep GDC off after protected startup. Cameras and a ten-minute RTC repeat pass. | Measure USB-free savings. |
+| Unused MCSC | Six controlled cycles, both native cameras, and RTC wake pass with both domains off. All 50 saved registers restore. Signed power 2 and runtime 50 startup pass. | Complete the long repeat and measure USB-free savings. |
+| WLAN I/A | The public resource and three clocks are checked. The complete candidate Bluejay DT compiles. | RAM-boot the candidate and qualify L1 substates. No live PCIe setting is changed. |
+
+The new CPU and domain tests keep USB connected. Battery current during
+these checks is not a sleep-power result. The earlier USB-free pair below
+keeps its original package versions.
 
 The first USB-free ten-minute Wi-Fi-off test with signed Wi-Fi 10 passes.
 It measures 192.0 mA and 0.778 W over 599.90 seconds. Timekeeping is
@@ -148,6 +154,25 @@ change is committed and pushed to the main COPR repository.
 | Clocks and regulators | The running command line repeats `clk_ignore_unused` and `regulator_ignore_unused`. | Check active consumer references before removing either flag. |
 | Display and GPU | Display startup uses `pd_keep=1`. Late callbacks gate display clocks. GPU power-domain control remains incomplete. | Measure physical domain state and audit runtime power control. |
 | USB | Cable-free runtime state can remain active. | Check physical HSI0 state during USB-free sleep. |
+
+## Cluster source check
+
+Google revision `204078758737776959ecc85c527a00fd2cabb62f` separates
+Linux CPU preparation from ACPM firmware tables. The Linux branch defines
+three cluster status registers. Each cluster has zero on and off rows.
+`pmucal_cpu_cluster_disable()` writes the CPD firmware hint. Cluster enable
+clears the hint. Neither calls a register table when its row count is zero.
+Do not add a direct cluster PMU power write or copy the ACPM branch.
+
+The caller checks all online sibling states, next-timer residency, allowed
+CPU masks, and other last-core hints under a shared lock. The first exit
+marks the mode busy and clears its hint before CPU restoration. A candidate
+must keep these selection and cleanup rules. Keep full-system SICD and
+wake-mask writes separate. Qualify a RAM image before persistent use.
+
+Signed kernel 21 already prepares individual CPUs for freeze. All eight
+CPUs record accepted entries in RTC tests. This proves accepted CPU sleep
+entry. It does not prove cluster residency or a measured power reduction.
 | Modem | Registration stays enabled. The baseline has no checked transport fault. | Read retained link state without cellular traffic. |
 
 The power-domain evidence comes from a read-only PMU module. It records
@@ -304,12 +329,13 @@ resume. Allow the extra 60-second recovery wait before a manual restart.
 
 ## Fix order
 
-1. Install signed kernel 21, Wi-Fi 11, and runtime 48. Verify a normal
-   boot and repeat RTC wake tests. The active-scan and CPU RAM tests pass.
-2. Measure the CPU fix in a matched USB-free power test.
-3. Test one complete unused leaf domain through `genpd`.
-4. Qualify Wi-Fi PCIe low-power states with channel-specific controls.
-5. Remove ignore-unused flags one at a time after consumer checks.
+1. Keep the signed CPU, Wi-Fi, GDC, and MCSC fixes. Normal startup passes.
+   Complete the signed-domain RTC repeats and fresh image checks.
+2. Measure the combined changes in a matched USB-free power test.
+3. Qualify WLAN I/A resources and PCIe low-power states in a RAM image.
+4. Qualify last-core cluster selection and firmware hints separately.
+5. Audit clock consumers and further unused leaf domains. Remove
+   ignore-unused flags one at a time after those checks.
 6. Repeat each matched thirty-minute USB-free setting twice. Keep
    temperature, voltage, modem registration, and protection comparable.
 

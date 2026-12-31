@@ -6,40 +6,44 @@ The image checkpoints below keep their original package versions.
 
 ## Persistent sleep fixes, 31 December 2026
 
-Signed kernel 21, Wi-Fi 11, runtime 49, and power driver 1 are installed.
-Normal boot passes the installed-image check and confirms slot a. Phosh,
-modem registration, Wi-Fi, camera setup, audio setup, and protection
-services pass. No system service fails. The packaged kernel guard is
-active. There is no temporary RAM-image guard.
+Signed kernel 21, Wi-Fi 11, runtime 50, and power driver 2 pass normal
+boot. The installed-image check confirms slot a. Phosh, modem registration,
+Wi-Fi, cameras, audio, and protection services pass. No system service
+fails. The packaged kernel guard is active.
 
-The normal-boot CPU tests pass in 30.038 and 119.534 seconds. Every CPU
-records accepted sleep entries. The GDC driver passes six controlled
-cycles and both native camera captures while GDC is off. A ten-minute
-RTC cycle passes in 599.723 seconds, with timekeeping suspended for
-597.980 seconds. The genpd resume path restores GDC once, then turns it
-off again. The first test rejected that expected counter change. Its RTC
-and context checks pass.
+The CPU tests pass after 30.038 and 119.534 seconds. Every CPU records
+accepted sleep entries. GDC passes six controlled cycles and front/main
+capture while off. Protected signed startup and a ten-minute RTC repeat
+pass. The cycle lasts 599.896 seconds. Timekeeping is suspended for
+598.469 seconds. GDC context matches, and GDC is off after wake.
 
-Runtime 49 starts the signed GDC module after protected hardware setup.
-GDC is off after normal boot. A further 30.297-second RTC cycle passes
-with this persistent setup. GDC context restoration passes after wake.
-Front and main cameras each capture three buffers without a GDC power
-transition. GNSS startup and chip-version reads, three GPU shader checks,
-and Bluetooth controller power pass. The NFC kernel tool finds nfc0 off.
-No tag test is run.
+MCSC passes six controlled cycles on this kernel. Both cameras capture
+three buffers while MCSC is off. All 50 saved registers restore. A
+30.066-second RTC cycle passes with GDC and MCSC off. Timekeeping is
+suspended for 28.706 seconds. The alarm is cleared, Wi-Fi returns, and
+no system service fails.
 
-A further signed-startup ten-minute cycle passes in 599.896 seconds.
-Timekeeping is suspended for 598.469 seconds. The RTC alarm is cleared,
-Wi-Fi returns, GDC context matches, and GDC is off. No service fails.
-`make build` produces the new 3 GiB userdata image with runtime 49 and
-power driver 1. The filesystem check and startup presets pass. The
-userdata kernel matches boot.img. No userdata or vendor image is flashed.
+Power 2 shares the checked callbacks between both providers. Runtime 50
+uses one protected startup service. It verifies both modules before power
+changes. A later failure restores earlier changed domains. Signed builds
+11624310 and 11624311 pass. Both domains are off after normal boot.
+Thirty-second and Wi-Fi-off two-minute RTC repeats pass. The ten-minute
+repeat is in progress. New userdata requires runtime 50.
 
-USB is connected for the new CPU and GDC tests. These results do not
-measure battery power. New userdata builds require runtime 49. The
-remaining power steps are a matched USB-free measurement, WLAN I/A and
-L1-substate qualification, complete cluster power control, and a clock
-consumer audit. Keep automatic suspend disabled.
+The standard `make build` produces a checked 3 GiB userdata image with
+runtime 50 and power 2. Its filesystem, startup presets, and package
+versions pass. Its kernel matches boot.img. All three images belong to
+the invoking host user. `make build` then skips the existing files.
+No userdata or vendor image is flashed during these driver tests.
+
+GNSS startup and chip-version reads, three GPU shader checks, and Bluetooth
+controller power pass on the GDC checkpoint. The NFC kernel tool finds
+nfc0 off. No tag test is run.
+
+USB stays connected for the new CPU and domain tests. These tests do not
+measure battery power. Next, measure the combined changes with USB off.
+Then qualify WLAN I/A and L1 substates, cluster power control, and unused
+clock cleanup. Keep automatic suspend disabled.
 
 ## Matched sleep power tests, 31 December 2026
 
