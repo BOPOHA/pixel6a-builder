@@ -1,6 +1,6 @@
 # Idle power investigation
 
-Updated on 31 December 2026. The target is 20 to 50 mA in suspend.
+Updated on 1 January 2027. The target is 20 to 50 mA in suspend.
 The latest complete USB-free RTC test uses the normal signed kernel 25,
 power 6, and runtime 55. It measures 144.00 mA / 583.31 mW over thirty
 minutes. Timekeeping is suspended for 99.91 percent of the interval.
@@ -16,6 +16,46 @@ restored. All six loaded power modules match the signed RPMs. RTC wake,
 Wi-Fi, modem registration, both cameras, and protection checks pass.
 No systemd unit fails. SICD, MIF sleep, and GPU domain control remain
 implementation work. Keep SuspendState=freeze during qualification.
+
+## GPU comparison and desktop recovery, 1 January 2027
+
+The GPU-on RAM arm completes a 600.523-second USB-free RTC cycle.
+Timekeeping is suspended for 598.981 seconds. The charge counter drops
+by 18000 microampere-hours. The mean voltage is 4.010703 V. This gives
+107.91 mA / 432.78 mW. Battery temperature changes from 24.3 to 23.7 C.
+This is a separate RAM result. It does not replace the normal signed
+thirty-minute result or establish a GPU power saving.
+
+The GPU-off arm wakes after 450.356 seconds. The CP wake IRQ increases
+by three. The RTC alarm event and IRQ do not increase. The helper
+rejects this arm. GPU state and clock restoration pass. All six local
+domains restore. No matched GPU power saving is available.
+
+Phoc aborts at the early wake. Its output shield releases the rectangle
+before it releases the active animation. Animation disposal then calls
+`phoc_bling_unmap` with the released rectangle. The desktop session ends.
+The Wi-Fi connection loses its session, and the audio state helper keeps
+retrying the missing audio session. This is a compositor failure. These
+records do not prove a Wi-Fi firmware failure or GPU power fault.
+
+A later short Power press reaches logind without the desktop inhibitor.
+Logind requests power-off. The camera stop path then records a separate
+`subdev_open` fault. Do not attribute the initial display loss to this
+later shutdown fault.
+
+The runtime correction checks the desktop audio sockets before it runs
+commands. Failed retries increase from one second to thirty seconds.
+Repeated identical errors are logged once. Camera and power setup now
+require stable audio setup. They retain audio-ready startup ordering.
+Desktop exit no longer stops these hardware services. A logind setting
+leaves a short Power press to Phosh and the display wake service. The
+setting takes effect at the next boot. The driver removal race remains
+open. The original Phoc source fails the headless output-removal test. The
+corrected source passes. Its thirty-second RTC test lasts 29.839 seconds,
+with 28.209 seconds of timekeeping suspension. Phoc stays active, Wi-Fi
+returns, and all six domains restore. Both cameras return three buffers
+after wake. Runtime 56 is locally installed. Signed COPR builds are
+pending. No new battery-power result is assigned to this USB test.
 
 ## Signed thirty-minute attempt, 31 December 2026
 
